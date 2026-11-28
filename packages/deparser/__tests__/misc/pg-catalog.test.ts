@@ -1,5 +1,12 @@
 import { expectParseDeparse } from '../../test-utils';
 
+it('preserves the qualified internal "char" type in casts and column definitions', async () => {
+  const cast = await expectParseDeparse(`SELECT 'x'::pg_catalog."char"`);
+  const table = await expectParseDeparse('CREATE TABLE t (c pg_catalog."char")');
+  expect(cast).toContain('pg_catalog."char"');
+  expect(table).toContain('pg_catalog."char"');
+});
+
 it('should format pg_catalog.char with pretty option enabled', async () => {
   const sql = `
 CREATE TABLE dashboard_jobs.jobs (

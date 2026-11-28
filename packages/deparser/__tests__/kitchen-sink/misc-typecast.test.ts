@@ -20,6 +20,10 @@ it('misc-typecast', async () => {
   "misc/typecast-14.sql",
   "misc/typecast-15.sql",
   "misc/typecast-16.sql",
-  "misc/typecast-17.sql"
+  "misc/typecast-17.sql",
+  "misc/typecast-18.sql",
+  "misc/typecast-19.sql",
+  "misc/typecast-20.sql",
+  "misc/typecast-21.sql"
 ]);
 });
