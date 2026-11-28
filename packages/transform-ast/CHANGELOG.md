@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.5.16](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Ftransform-ast%4018.5.15...%40pgsql%2Ftransform-ast%4018.5.16) (2026-11-28)
+
+**Note:** Version bump only for package @pgsql/transform-ast
+
 ## [18.5.15](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Ftransform-ast%4018.5.14...%40pgsql%2Ftransform-ast%4018.5.15) (2026-11-26)
 
 ### Bug Fixes

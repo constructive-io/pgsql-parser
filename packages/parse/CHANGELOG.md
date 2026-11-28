@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.3.15](https://github.com/constructive-io/pgsql-parser/compare/pgsql-parse%4018.3.14...pgsql-parse%4018.3.15) (2026-11-28)
+
+**Note:** Version bump only for package pgsql-parse
+
 ## [18.3.14](https://github.com/constructive-io/pgsql-parser/compare/pgsql-parse%4018.3.13...pgsql-parse%4018.3.14) (2026-11-26)
 
 ### Bug Fixes

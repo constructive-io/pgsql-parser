@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.5.9](https://github.com/constructive-io/pgsql-parser/compare/pgsql-deparser%4018.5.8...pgsql-deparser%4018.5.9) (2026-11-28)
+
+### Bug Fixes
+
+- **deparser:** ORDER BY USING OPERATOR(...) and keep pg_catalog."char" ([#412](https://github.com/constructive-io/pgsql-parser/issues/412)) ([4d1dc95](https://github.com/constructive-io/pgsql-parser/commit/4d1dc957efa4e2ecf15beaea42dff69868a0ec7b))
+
 ## [18.5.8](https://github.com/constructive-io/pgsql-parser/compare/pgsql-deparser%4018.5.7...pgsql-deparser%4018.5.8) (2026-11-26)
 
 ### Bug Fixes

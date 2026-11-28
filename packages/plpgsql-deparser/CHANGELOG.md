@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.3.15](https://github.com/constructive-io/pgsql-parser/compare/plpgsql-deparser%4018.3.14...plpgsql-deparser%4018.3.15) (2026-11-28)
+
+**Note:** Version bump only for package plpgsql-deparser
+
 ## [18.3.14](https://github.com/constructive-io/pgsql-parser/compare/plpgsql-deparser%4018.3.13...plpgsql-deparser%4018.3.14) (2026-11-26)
 
 ### Bug Fixes
