@@ -1984,16 +1984,10 @@ export class Deparser implements DeparserVisitor {
     if (names.length === 1) {
       const typeName = names[0];
 
-      if (typeName === 'char') {
-        if (context.parentNodeTypes.includes('TypeCast') && args === '1') {
-          output.push('"char"');
-        } else {
-          output.push(mods('"char"', args));
-        }
-        return output.join(' ');
-      }
-
-      let result = mods(QuoteUtils.quoteIdentifierTypeName(typeName), args);
+      const quotedName = typeName === 'char'
+        ? QuoteUtils.quoteIdentifier(typeName)
+        : QuoteUtils.quoteIdentifierTypeName(typeName);
+      let result = mods(quotedName, args);
 
       if (node.arrayBounds && node.arrayBounds.length > 0) {
         result += formatArrayBounds(node.arrayBounds);
@@ -2006,15 +2000,12 @@ export class Deparser implements DeparserVisitor {
     if (names.length === 2) {
       const [catalog, type] = names;
 
-      if (catalog === 'pg_catalog' && type === 'char') {
-        output.push(mods('pg_catalog.char', args));
-        return output.join(' ');
-      }
-
       if (catalog === 'pg_catalog') {
         let typeName = `${catalog}.${type}`;
 
-        if (type === 'bpchar' && args) {
+        if (type === 'char') {
+          typeName = `${catalog}.${QuoteUtils.quoteIdentifier(type)}`;
+        } else if (type === 'bpchar' && args) {
           typeName = 'char';
         } else if (type === 'varchar') {
           typeName = 'varchar';
@@ -3456,15 +3447,8 @@ export class Deparser implements DeparserVisitor {
     }
 
     if (node.sortby_dir === 'SORTBY_USING' && node.useOp) {
-      output.push('USING');
-      const useOp = ListUtils.unwrapList(node.useOp);
-      output.push(useOp.map(op => {
-        if (op.String && op.String.sval) {
-          return op.String.sval;
-        }
-        return this.visit(op, context);
-      }).join('.'));
-    }else if (node.sortby_dir === 'SORTBY_ASC') {
+      output.push('USING', this.deparseOperatorName(ListUtils.unwrapList(node.useOp), context));
+    } else if (node.sortby_dir === 'SORTBY_ASC') {
       output.push('ASC');
     } else if (node.sortby_dir === 'SORTBY_DESC') {
       output.push('DESC');
