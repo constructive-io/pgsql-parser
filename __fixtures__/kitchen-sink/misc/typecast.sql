@@ -19,3 +19,7 @@ SELECT 'x'::pg_catalog.bpchar(3);
 SELECT 'x'::pg_catalog.bpchar[];
 SELECT 'x'::bpchar;
 SELECT 'x'::app.some_type;
+SELECT 'x'::pg_catalog."char";
+SELECT 'x'::"char";
+SELECT '{}'::pg_catalog."char"[], '{}'::"char"[];
+CREATE TABLE char_types (qualified pg_catalog."char", unqualified "char", standard char);
