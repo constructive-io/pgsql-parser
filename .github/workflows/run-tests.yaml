@@ -80,6 +80,9 @@ jobs:
       - name: install dependencies
         run: pnpm install
 
+      - name: lint deparser identifier quoting
+        run: pnpm run lint:deparser-quoting
+
       - name: build
         run: pnpm build
 
