@@ -4,7 +4,6 @@
   "plpgsql_samples-32.sql",
   "plpgsql_samples-38.sql",
   "plpgsql_samples-40.sql",
-  "plpgsql_samples-41.sql",
   "postgres_regress/case-43.sql",
   "postgres_regress/case-46.sql",
   "postgres_regress/case-53.sql",

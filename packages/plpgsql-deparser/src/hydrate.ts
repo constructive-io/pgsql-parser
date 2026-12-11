@@ -1,6 +1,6 @@
 import { Node,ParseResult } from '@pgsql/types';
 import { parseSync, scanSync } from 'libpg-query';
-import { Deparser, DeparserOptions } from 'pgsql-deparser';
+import { Deparser, DeparserOptions, QuoteUtils } from 'pgsql-deparser';
 
 import {
   HydratedExprAssign,
@@ -174,7 +174,7 @@ function quoteTypnameParts(typname: string): string {
     if (part.startsWith('"') && part.endsWith('"')) {
       return part;
     }
-    return `"${part.replace(/"/g, '""')}"`;
+    return QuoteUtils.quoteIdentifierAlways(part);
   });
   return parts.join('.') + bounds;
 }

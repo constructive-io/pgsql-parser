@@ -219,7 +219,7 @@ export class PLpgSQLDeparser {
 
     // Output label before DECLARE if present
     if (blockLabel) {
-      parts.push(`<<${blockLabel}>>`);
+      parts.push(`<<${this.quoteIdent(blockLabel)}>>`);
     }
 
     // Deparse DECLARE section (local variables, excluding loop variables and nested block variables)
@@ -724,7 +724,7 @@ export class PLpgSQLDeparser {
     for (const alias of aliases ?? []) {
       const { name, varno, lineno } = alias.PLpgSQL_alias;
       const targetName = this.getVarName(varno, context);
-      decls.push({ lineno: lineno ?? 0, order: 1, text: `${name} ${this.keyword('ALIAS FOR')} ${targetName}` });
+      decls.push({ lineno: lineno ?? 0, order: 1, text: `${this.quoteIdent(name)} ${this.keyword('ALIAS FOR')} ${targetName}` });
     }
 
     for (const datum of localVars) {
@@ -775,7 +775,7 @@ export class PLpgSQLDeparser {
    */
   private deparseVar(v: PLpgSQL_var, context: PLpgSQLDeparserContext): string {
     const kw = this.keyword;
-    const parts: string[] = [v.refname];
+    const parts: string[] = [this.quoteIdent(v.refname)];
 
     if (v.isconst) {
       parts.push(kw('CONSTANT'));
@@ -801,7 +801,7 @@ export class PLpgSQLDeparser {
               argDatum && 'PLpgSQL_var' in argDatum && argDatum.PLpgSQL_var.datatype
                 ? ` ${this.deparseType(argDatum.PLpgSQL_var.datatype)}`
                 : '';
-            return `${field.name}${argType}`;
+            return `${this.quoteIdent(field.name)}${argType}`;
           });
           if (args.length > 0) {
             parts.push(`(${args.join(', ')})`);
@@ -834,7 +834,7 @@ export class PLpgSQLDeparser {
    */
   private deparseRec(rec: PLpgSQL_rec, context: PLpgSQLDeparserContext): string {
     const kw = this.keyword;
-    const parts: string[] = [rec.refname];
+    const parts: string[] = [this.quoteIdent(rec.refname)];
 
     if (rec.isconst) {
       parts.push(kw('CONSTANT'));
@@ -864,7 +864,7 @@ export class PLpgSQLDeparser {
    */
   private deparseRow(row: PLpgSQL_row, context: PLpgSQLDeparserContext): string {
     // Row types are usually internal, but we can represent them
-    return `${row.refname} ${this.keyword('RECORD')}`;
+    return `${this.quoteIdent(row.refname)} ${this.keyword('RECORD')}`;
   }
 
   /**
@@ -888,12 +888,19 @@ export class PLpgSQLDeparser {
       // For %rowtype and %type references, preserve as-is after stripping quotes
       // These are special PL/pgSQL type references that shouldn't be re-quoted
       if (isRowOrTypeRef) {
-        // Strip quotes and return as-is, normalizing the %rowtype/%type suffix casing
-        return typname
-          .replace(/"/g, '')
-          .replace(/%rowtype\s*$/i, `%${this.keyword('ROWTYPE')}`)
-          .replace(/%type\s*$/i, `%${this.keyword('TYPE')}`)
-          .trim();
+        const suffixMatch = typname.match(/(%(?:rowtype|type))((?:\s+array)?(?:\s*\[[^\]]*\])*)\s*$/i);
+        if (suffixMatch) {
+          const rawSuffix = suffixMatch[1];
+          const arraySuffix = suffixMatch[2];
+          const normalizedSuffix = arraySuffix
+            ? rawSuffix
+            : rawSuffix.toLowerCase() === '%rowtype'
+              ? `%${this.keyword('ROWTYPE')}`
+              : `%${this.keyword('TYPE')}`;
+          const baseRef = typname.slice(0, typname.length - suffixMatch[0].length).trim();
+          const parts = this.parseQualifiedTypeName(baseRef);
+          return `${QuoteUtils.quoteDottedName(parts)}${normalizedSuffix}${arraySuffix}`;
+        }
       }
       
       // Check if this is a schema-qualified type (contains a dot outside of quotes)
@@ -1086,7 +1093,7 @@ export class PLpgSQLDeparser {
 
     // Label - skip if already output before DECLARE
     if (block.label && !skipLabel) {
-      parts.push(`<<${block.label}>>`);
+      parts.push(`<<${this.quoteIdent(block.label)}>>`);
     }
 
     // Check if this block has any datums assigned to it (nested DECLARE)
@@ -1134,7 +1141,7 @@ export class PLpgSQLDeparser {
               if (/^[0-9A-Z]{5}$/.test(condname)) {
                 return `${kw('SQLSTATE')} '${condname}'`;
               }
-              return condname;
+              return condname.toLowerCase() === 'others' ? condname : this.quoteIdent(condname);
             }
             return 'OTHERS';
           }).join(' OR ') || 'OTHERS';
@@ -1154,7 +1161,7 @@ export class PLpgSQLDeparser {
 
     parts.push(kw('END'));
     if (block.label) {
-      parts[parts.length - 1] += ` ${block.label}`;
+      parts[parts.length - 1] += ` ${this.quoteIdent(block.label)}`;
     }
 
     return parts.join(this.options.newline);
@@ -1315,7 +1322,7 @@ export class PLpgSQLDeparser {
     const parts: string[] = [];
 
     if (loop.label) {
-      parts.push(`<<${loop.label}>>`);
+      parts.push(`<<${this.quoteIdent(loop.label)}>>`);
     }
 
     parts.push(kw('LOOP'));
@@ -1330,7 +1337,7 @@ export class PLpgSQLDeparser {
 
     parts.push(kw('END LOOP'));
     if (loop.label) {
-      parts[parts.length - 1] += ` ${loop.label}`;
+      parts[parts.length - 1] += ` ${this.quoteIdent(loop.label)}`;
     }
 
     return parts.join(this.options.newline);
@@ -1344,7 +1351,7 @@ export class PLpgSQLDeparser {
     const parts: string[] = [];
 
     if (whileStmt.label) {
-      parts.push(`<<${whileStmt.label}>>`);
+      parts.push(`<<${this.quoteIdent(whileStmt.label)}>>`);
     }
 
     const cond = whileStmt.cond ? this.deparseExpr(whileStmt.cond) : 'TRUE';
@@ -1360,7 +1367,7 @@ export class PLpgSQLDeparser {
 
     parts.push(kw('END LOOP'));
     if (whileStmt.label) {
-      parts[parts.length - 1] += ` ${whileStmt.label}`;
+      parts[parts.length - 1] += ` ${this.quoteIdent(whileStmt.label)}`;
     }
 
     return parts.join(this.options.newline);
@@ -1374,7 +1381,7 @@ export class PLpgSQLDeparser {
     const parts: string[] = [];
 
     if (fori.label) {
-      parts.push(`<<${fori.label}>>`);
+      parts.push(`<<${this.quoteIdent(fori.label)}>>`);
     }
 
     const varName = fori.var ? this.deparseDatumName(fori.var, context) : 'i';
@@ -1401,7 +1408,7 @@ export class PLpgSQLDeparser {
 
     parts.push(kw('END LOOP'));
     if (fori.label) {
-      parts[parts.length - 1] += ` ${fori.label}`;
+      parts[parts.length - 1] += ` ${this.quoteIdent(fori.label)}`;
     }
 
     return parts.join(this.options.newline);
@@ -1415,7 +1422,7 @@ export class PLpgSQLDeparser {
     const parts: string[] = [];
 
     if (fors.label) {
-      parts.push(`<<${fors.label}>>`);
+      parts.push(`<<${this.quoteIdent(fors.label)}>>`);
     }
 
     const varName = fors.var ? this.deparseDatumName(fors.var, context) : 'rec';
@@ -1432,7 +1439,7 @@ export class PLpgSQLDeparser {
 
     parts.push(kw('END LOOP'));
     if (fors.label) {
-      parts[parts.length - 1] += ` ${fors.label}`;
+      parts[parts.length - 1] += ` ${this.quoteIdent(fors.label)}`;
     }
 
     return parts.join(this.options.newline);
@@ -1446,7 +1453,7 @@ export class PLpgSQLDeparser {
     const parts: string[] = [];
 
     if (forc.label) {
-      parts.push(`<<${forc.label}>>`);
+      parts.push(`<<${this.quoteIdent(forc.label)}>>`);
     }
 
     const varName = forc.var ? this.deparseDatumName(forc.var, context) : 'rec';
@@ -1468,7 +1475,7 @@ export class PLpgSQLDeparser {
 
     parts.push(kw('END LOOP'));
     if (forc.label) {
-      parts[parts.length - 1] += ` ${forc.label}`;
+      parts[parts.length - 1] += ` ${this.quoteIdent(forc.label)}`;
     }
 
     return parts.join(this.options.newline);
@@ -1482,7 +1489,7 @@ export class PLpgSQLDeparser {
     const parts: string[] = [];
 
     if (foreach.label) {
-      parts.push(`<<${foreach.label}>>`);
+      parts.push(`<<${this.quoteIdent(foreach.label)}>>`);
     }
 
     const varName = this.getVarName(foreach.varno, context);
@@ -1505,7 +1512,7 @@ export class PLpgSQLDeparser {
 
     parts.push(kw('END LOOP'));
     if (foreach.label) {
-      parts[parts.length - 1] += ` ${foreach.label}`;
+      parts[parts.length - 1] += ` ${this.quoteIdent(foreach.label)}`;
     }
 
     return parts.join(this.options.newline);
@@ -1525,7 +1532,7 @@ export class PLpgSQLDeparser {
     }
 
     if (exit.label) {
-      parts.push(exit.label);
+      parts.push(this.quoteIdent(exit.label));
     }
 
     if (exit.cond) {
@@ -1644,7 +1651,7 @@ export class PLpgSQLDeparser {
       if (/^[0-9A-Z]{5}$/.test(raise.condname)) {
         parts.push(`${kw('SQLSTATE')} '${raise.condname}'`);
       } else {
-        parts.push(raise.condname);
+        parts.push(this.quoteIdent(raise.condname));
       }
     }
 
@@ -1950,7 +1957,7 @@ export class PLpgSQLDeparser {
     const parts: string[] = [];
 
     if (fors.label) {
-      parts.push(`<<${fors.label}>>`);
+      parts.push(`<<${this.quoteIdent(fors.label)}>>`);
     }
 
     const varName = fors.var ? this.deparseDatumName(fors.var, context) : 'rec';
@@ -1973,7 +1980,7 @@ export class PLpgSQLDeparser {
 
     parts.push(kw('END LOOP'));
     if (fors.label) {
-      parts[parts.length - 1] += ` ${fors.label}`;
+      parts[parts.length - 1] += ` ${this.quoteIdent(fors.label)}`;
     }
 
     return parts.join(this.options.newline);
@@ -2206,6 +2213,13 @@ export class PLpgSQLDeparser {
     return this.deparseDatumName(datum, context);
   }
 
+  private quoteIdent(ident: string): string {
+    if (!ident || /^\$\d+$/.test(ident)) {
+      return ident;
+    }
+    return QuoteUtils.quoteIdentifierTypeName(ident);
+  }
+
   /**
    * Get the name from a datum
    * For PLpgSQL_row with refname "(unnamed row)", expand the fields array
@@ -2215,35 +2229,45 @@ export class PLpgSQLDeparser {
    */
   private deparseDatumName(datum: PLpgSQLDatum, context?: PLpgSQLDeparserContext): string {
     if ('PLpgSQL_var' in datum) {
-      return datum.PLpgSQL_var.refname;
+      return this.quoteIdent(datum.PLpgSQL_var.refname);
     }
     if ('PLpgSQL_rec' in datum) {
-      return datum.PLpgSQL_rec.refname;
+      return this.quoteIdent(datum.PLpgSQL_rec.refname);
     }
     if ('PLpgSQL_row' in datum) {
       const row = datum.PLpgSQL_row;
       // If this is an "(unnamed row)" with fields, expand the fields to get actual variable names
       if (row.refname === '(unnamed row)' && row.fields && row.fields.length > 0) {
         const fieldNames = row.fields.map(field => {
-          // If the field name contains a dot (qualified reference like lbl.a), use it directly
-          // This preserves block-qualified variable references
-          if (field.name && field.name.includes('.')) {
-            return field.name;
+          const fieldDatum = context?.datums ? context.datums[field.varno] : undefined;
+          const datumRefname = fieldDatum
+            ? ('PLpgSQL_var' in fieldDatum
+              ? fieldDatum.PLpgSQL_var.refname
+              : 'PLpgSQL_rec' in fieldDatum
+                ? fieldDatum.PLpgSQL_rec.refname
+                : 'PLpgSQL_recfield' in fieldDatum
+                  ? fieldDatum.PLpgSQL_recfield.fieldname
+                  : undefined)
+            : undefined;
+          // Preserve block-qualified variable references (e.g., lbl.a), quoting each part
+          // separately, while keeping unqualified identifiers that contain dots (e.g., "a.b") intact.
+          if (field.name && datumRefname && field.name !== datumRefname && field.name.endsWith(`.${datumRefname}`)) {
+            const qualifier = field.name.slice(0, field.name.length - datumRefname.length - 1);
+            return `${this.quoteIdent(qualifier)}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
           }
-          // Try to resolve the varno to get the actual variable name
-          if (context?.datums) {
-            const fieldDatum = context.datums[field.varno];
-            if (fieldDatum) {
-              // Recursively get the name, passing context to resolve parent records
-              return this.deparseDatumName(fieldDatum, context);
-            }
+          if (fieldDatum) {
+            // Recursively get the name, passing context to resolve parent records
+            return this.deparseDatumName(fieldDatum, context);
           }
           // Fall back to the field name if we can't resolve the varno
-          return field.name;
+          if (field.name && field.name.includes('.')) {
+            return QuoteUtils.quoteDottedName(field.name.split('.'));
+          }
+          return this.quoteIdent(field.name);
         });
         return fieldNames.join(', ');
       }
-      return row.refname;
+      return this.quoteIdent(row.refname);
     }
     if ('PLpgSQL_recfield' in datum) {
       const recfield = datum.PLpgSQL_recfield;
@@ -2251,13 +2275,13 @@ export class PLpgSQLDeparser {
       if (recfield.recparentno !== undefined && context?.datums) {
         const parentDatum = context.datums[recfield.recparentno];
         if (parentDatum) {
-          const parentName = this.deparseDatumName(parentDatum);
+          const parentName = this.deparseDatumName(parentDatum, context);
           if (parentName) {
-            return `${parentName}.${recfield.fieldname}`;
+            return `${parentName}.${QuoteUtils.quoteIdentifierAfterDot(recfield.fieldname)}`;
           }
         }
       }
-      return recfield.fieldname;
+      return this.quoteIdent(recfield.fieldname);
     }
     return '';
   }

@@ -15,6 +15,7 @@
  * with a routed relation.
  */
 
+import { QuoteUtils } from '@pgsql/quotes';
 import { walkSqlAst } from '@pgsql/traverse';
 import { Deparser, parseSql, transformSync, walkPlpgsqlAst } from 'plpgsql-parser';
 
@@ -395,7 +396,7 @@ export function qualifyUnqualified(
     const missing = [...targetSchemas].filter(schema => !created.has(schema)).sort();
     if (missing.length > 0) {
       const prelude = missing
-        .map(schema => `CREATE SCHEMA IF NOT EXISTS ${schema};`)
+        .map(schema => `CREATE SCHEMA IF NOT EXISTS ${QuoteUtils.quoteIdentifier(schema)};`)
         .join('\n');
       qualified = `${prelude}\n\n${qualified}`;
     }

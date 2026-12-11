@@ -1,0 +1,52 @@
+
+import { FixtureTestUtils } from '../../test-utils';
+const fixtures = new FixtureTestUtils();
+
+it('misc-quoted-identifiers', async () => {
+  await fixtures.runFixtureTests([
+  "misc/quoted-identifiers-1.sql",
+  "misc/quoted-identifiers-2.sql",
+  "misc/quoted-identifiers-3.sql",
+  "misc/quoted-identifiers-4.sql",
+  "misc/quoted-identifiers-5.sql",
+  "misc/quoted-identifiers-6.sql",
+  "misc/quoted-identifiers-7.sql",
+  "misc/quoted-identifiers-8.sql",
+  "misc/quoted-identifiers-9.sql",
+  "misc/quoted-identifiers-10.sql",
+  "misc/quoted-identifiers-11.sql",
+  "misc/quoted-identifiers-12.sql",
+  "misc/quoted-identifiers-13.sql",
+  "misc/quoted-identifiers-14.sql",
+  "misc/quoted-identifiers-15.sql",
+  "misc/quoted-identifiers-16.sql",
+  "misc/quoted-identifiers-17.sql",
+  "misc/quoted-identifiers-18.sql",
+  "misc/quoted-identifiers-19.sql",
+  "misc/quoted-identifiers-20.sql",
+  "misc/quoted-identifiers-21.sql",
+  "misc/quoted-identifiers-22.sql",
+  "misc/quoted-identifiers-23.sql",
+  "misc/quoted-identifiers-24.sql",
+  "misc/quoted-identifiers-25.sql",
+  "misc/quoted-identifiers-26.sql",
+  "misc/quoted-identifiers-27.sql",
+  "misc/quoted-identifiers-28.sql",
+  "misc/quoted-identifiers-29.sql",
+  "misc/quoted-identifiers-30.sql",
+  "misc/quoted-identifiers-31.sql",
+  "misc/quoted-identifiers-32.sql",
+  "misc/quoted-identifiers-33.sql",
+  "misc/quoted-identifiers-34.sql",
+  "misc/quoted-identifiers-35.sql",
+  "misc/quoted-identifiers-36.sql",
+  "misc/quoted-identifiers-37.sql",
+  "misc/quoted-identifiers-38.sql",
+  "misc/quoted-identifiers-39.sql",
+  "misc/quoted-identifiers-40.sql",
+  "misc/quoted-identifiers-41.sql",
+  "misc/quoted-identifiers-42.sql",
+  "misc/quoted-identifiers-43.sql",
+  "misc/quoted-identifiers-44.sql"
+]);
+});

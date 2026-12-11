@@ -1148,7 +1148,7 @@ export class Deparser implements DeparserVisitor {
         // Handle ON CONSTRAINT clause
         if (infer.conname) {
           output.push('ON CONSTRAINT');
-          output.push(infer.conname);
+          output.push(QuoteUtils.quoteIdentifier(infer.conname));
         } else if (infer.indexElems) {
           const elems = ListUtils.unwrapList(infer.indexElems);
           const indexElems = elems.map(elem => this.visit(elem as Node, context));
@@ -1171,7 +1171,7 @@ export class Deparser implements DeparserVisitor {
 
           if (firstTarget.ResTarget?.val?.MultiAssignRef && targetList.every(target => target.ResTarget?.val?.MultiAssignRef)) {
             const sortedTargets = targetList.sort((a, b) => a.ResTarget.val.MultiAssignRef.colno - b.ResTarget.val.MultiAssignRef.colno);
-            const names = sortedTargets.map(target => target.ResTarget.name);
+            const names = sortedTargets.map(target => QuoteUtils.quoteIdentifier(target.ResTarget.name));
             output.push(context.parens(names.join(', ')));
             output.push('=');
             output.push(this.visit(firstTarget.ResTarget.val.MultiAssignRef.source, context));
@@ -1733,13 +1733,13 @@ export class Deparser implements DeparserVisitor {
 
   formatOverClause(over: t.WindowDef, context: DeparserContext): string {
     if (over.name) {
-      return ` OVER ${over.name}`;
+      return ` OVER ${QuoteUtils.quoteIdentifier(over.name)}`;
     }
 
     const windowParts: string[] = [];
 
     if (over.refname) {
-      windowParts.push(over.refname);
+      windowParts.push(QuoteUtils.quoteIdentifier(over.refname));
     }
 
     if (over.partitionClause) {
@@ -2577,8 +2577,7 @@ export class Deparser implements DeparserVisitor {
 
     const value = node.sval || '';
 
-    if (context.parentNodeTypes.includes('DefElem') ||
-        context.parentNodeTypes.includes('CreateOpClassItem')) {
+    if (context.parentNodeTypes.includes('DefElem')) {
       return value;
     }
 
@@ -3310,13 +3309,13 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = [];
 
     if (node.name) {
-      output.push(node.name);
+      output.push(QuoteUtils.quoteIdentifier(node.name));
     }
 
     const windowParts: string[] = [];
 
     if (node.refname) {
-      windowParts.push(node.refname);
+      windowParts.push(QuoteUtils.quoteIdentifier(node.refname));
     }
 
     if (node.partitionClause) {
@@ -3491,7 +3490,7 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = [];
 
     if (node.ctename) {
-      output.push(node.ctename);
+      output.push(QuoteUtils.quoteIdentifier(node.ctename));
     }
 
     if (node.aliascolnames) {
@@ -3767,7 +3766,7 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = [];
 
     if (node.name) {
-      output.push(node.name);
+      output.push(QuoteUtils.quoteIdentifier(node.name));
       output.push('=>');
     }
 
@@ -5984,19 +5983,17 @@ export class Deparser implements DeparserVisitor {
         if (!node.arg) {
           return `NO ${node.defname.toUpperCase()}`;
         }
-        const defElemContext = context.spawn('DefElem');
-        const argValue = this.visit(node.arg, defElemContext);
+        const argValue = this.visit(node.arg, context);
         return `${node.defname.toUpperCase()} ${argValue}`;
       }
       // Handle OPTIONS clause - use space format, not equals format
       if (node.arg) {
         const defElemContext = context.spawn('DefElem');
         const argValue = this.visit(node.arg, defElemContext);
+        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
 
         if (context.parentNodeTypes.includes('CreateFdwStmt') || context.parentNodeTypes.includes('AlterFdwStmt')) {
           const finalValue = this.quoteDefElemArg(node.arg, argValue);
-
-          const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
 
           if (node.defaction === 'DEFELEM_ADD') {
             return `ADD ${quotedDefname} ${finalValue}`;
@@ -6012,18 +6009,17 @@ export class Deparser implements DeparserVisitor {
         const quotedValue = this.quoteDefElemArg(node.arg, argValue);
 
         if (node.defaction === 'DEFELEM_ADD') {
-          return `ADD ${node.defname} ${quotedValue}`;
+          return `ADD ${quotedDefname} ${quotedValue}`;
         } else if (node.defaction === 'DEFELEM_DROP') {
-          return `DROP ${node.defname}`;
+          return `DROP ${quotedDefname}`;
         } else if (node.defaction === 'DEFELEM_SET') {
-          return `SET ${node.defname} ${quotedValue}`;
+          return `SET ${quotedDefname} ${quotedValue}`;
         }
 
-        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
         return `${quotedDefname} ${quotedValue}`;
       } else if (node.defaction === 'DEFELEM_DROP') {
         // Handle DROP without argument
-        return `DROP ${node.defname}`;
+        return `DROP ${QuoteUtils.quoteIdentifier(node.defname)}`;
       }
     }
 
@@ -6052,12 +6048,13 @@ export class Deparser implements DeparserVisitor {
       const argValue = this.visit(node.arg, defElemContext);
 
       if (context.parentNodeTypes.includes('AlterOperatorStmt')) {
+        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
         if (node.arg && this.getNodeType(node.arg) === 'TypeName') {
           const typeNameData = this.getNodeData(node.arg);
           if (typeNameData.names) {
             const names = ListUtils.unwrapList(typeNameData.names);
             if (names.length === 1 && names[0].String) {
-              return `${node.defname} = ${names[0].String.sval}`;
+              return `${quotedDefname} = ${QuoteUtils.quoteIdentifier(names[0].String.sval)}`;
             }
           }
         }
@@ -6066,10 +6063,13 @@ export class Deparser implements DeparserVisitor {
           const listData = this.getNodeData(node.arg);
           const listItems = ListUtils.unwrapList(listData.items);
           if (listItems.length === 1 && listItems[0].String) {
-            return `${node.defname} = ${listItems[0].String.sval}`;
+            const val = ['commutator', 'negator'].includes(node.defname.toLowerCase())
+              ? listItems[0].String.sval
+              : QuoteUtils.quoteIdentifier(listItems[0].String.sval);
+            return `${quotedDefname} = ${val}`;
           }
           if (listItems.length > 1 && listItems.every((item: any) => item.String)) {
-            return `${node.defname} = OPERATOR(${this.qualifiedOperatorName(listItems)})`;
+            return `${quotedDefname} = OPERATOR(${this.qualifiedOperatorName(listItems)})`;
           }
         }
       }
@@ -6078,7 +6078,7 @@ export class Deparser implements DeparserVisitor {
         const quotedValue = typeof argValue === 'string'
           ? QuoteUtils.escape(argValue)
           : argValue;
-        return `${node.defname} = ${quotedValue}`;
+        return `${QuoteUtils.quoteIdentifier(node.defname)} = ${quotedValue}`;
       }
 
       // CreateForeignServerStmt and AlterForeignServerStmt use space format like CreateFdwStmt
@@ -6199,10 +6199,18 @@ export class Deparser implements DeparserVisitor {
       }
 
       if (context.parentNodeTypes.includes('ExplainStmt')) {
+        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+        const optName = quotedDefname === node.defname ? node.defname.toUpperCase() : quotedDefname;
         if (argValue) {
-          return `${node.defname.toUpperCase()} ${argValue.toUpperCase()}`;
+          if (this.getNodeType(node.arg) === 'String') {
+            const sval = this.getNodeData(node.arg).sval || '';
+            const quotedVal = QuoteUtils.quoteIdentifier(sval);
+            const formattedVal = quotedVal === sval ? sval.toUpperCase() : quotedVal;
+            return `${optName} ${formattedVal}`;
+          }
+          return `${optName} ${argValue.toUpperCase()}`;
         } else {
-          return node.defname.toUpperCase();
+          return optName;
         }
       }
 
@@ -6269,7 +6277,7 @@ export class Deparser implements DeparserVisitor {
           }
         }
         if (node.defname === 'language') {
-          return `LANGUAGE ${argValue}`;
+          return `LANGUAGE ${QuoteUtils.quoteIdentifier(argValue)}`;
         }
         if (node.defname === 'volatility') {
           return argValue.toUpperCase();
@@ -6307,7 +6315,7 @@ export class Deparser implements DeparserVisitor {
             return `TO ${quotedValue}`;
           }
           if (node.defname === 'schema') {
-            return `SET SCHEMA ${argValue}`;
+            return `SET SCHEMA ${QuoteUtils.quoteIdentifier(argValue)}`;
           }
         }
 
@@ -6319,7 +6327,7 @@ export class Deparser implements DeparserVisitor {
           const quotedValue = typeof argValue === 'string'
             ? QuoteUtils.escape(argValue)
             : argValue;
-          return `${node.defname} ${quotedValue}`;
+          return `${QuoteUtils.quoteIdentifier(node.defname)} ${quotedValue}`;
         }
 
 
@@ -6368,6 +6376,7 @@ export class Deparser implements DeparserVisitor {
 
       // Handle CreateEventTrigStmt WHEN clause - use IN syntax for List arguments
       if (context.parentNodeTypes.includes('CreateEventTrigStmt')) {
+        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
         if (node.arg && this.getNodeType(node.arg) === 'List') {
           const listData = this.getNodeData(node.arg);
           const listItems = ListUtils.unwrapList(listData.items);
@@ -6378,15 +6387,17 @@ export class Deparser implements DeparserVisitor {
             }
             return this.visit(item, context);
           });
-          return `${node.defname} IN (${values.join(', ')})`;
+          return `${quotedDefname} IN (${values.join(', ')})`;
         }
-        return `${node.defname} = ${argValue}`;
+        return `${quotedDefname} = ${argValue}`;
       }
 
       // Handle AT_SetRelOptions context - don't quote values that should be type names
       if ((context.parentNodeTypes.includes('AlterTableCmd') || context.parentNodeTypes.includes('AlterTableStmt')) &&
           !context.parentNodeTypes.includes('ColumnDef')) {
-        const optionName = node.defnamespace ? `${node.defnamespace}.${node.defname}` : node.defname;
+        const optionName = node.defnamespace
+          ? `${QuoteUtils.quoteIdentifier(node.defnamespace)}.${QuoteUtils.quoteIdentifier(node.defname)}`
+          : QuoteUtils.quoteIdentifier(node.defname);
         if (node.arg && this.getNodeType(node.arg) === 'TypeName') {
           return `${optionName} = ${argValue}`;
         }
@@ -6395,18 +6406,20 @@ export class Deparser implements DeparserVisitor {
 
       // Handle ViewStmt WITH options - don't quote numeric values
       if (context.parentNodeTypes.includes('ViewStmt')) {
+        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
         if (typeof argValue === 'string' && /^\d+$/.test(argValue)) {
-          return `${node.defname}=${argValue}`;
+          return `${quotedDefname}=${argValue}`;
         }
         const quotedValue = typeof argValue === 'string'
           ? QuoteUtils.escape(argValue)
           : argValue;
-        return `${node.defname} = ${quotedValue}`;
+        return `${quotedDefname} = ${quotedValue}`;
       }
 
       // Handle CopyStmt WITH clause options
       if (context.parentNodeTypes.includes('CopyStmt')) {
-        const optName = node.defname.toUpperCase();
+        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+        const optName = quotedDefname === node.defname ? node.defname.toUpperCase() : quotedDefname;
         if (!node.arg) {
           return optName;
         }
@@ -6511,21 +6524,22 @@ export class Deparser implements DeparserVisitor {
           if (typeNameData.names) {
             const names = ListUtils.unwrapList(typeNameData.names);
             if (names.length === 1 && names[0].String) {
-              return `${node.defname} = ${names[0].String.sval}`;
+              return `${node.defname} = ${QuoteUtils.quoteIdentifier(names[0].String.sval)}`;
             }
           }
           return `${node.defname} = ${argValue}`;
         }
       }
 
+      const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
       const argType = this.getNodeType(node.arg);
       if (argType === 'TypeName' || argType === 'Integer' || argType === 'Float' || argType === 'Boolean') {
-        return `${node.defname} = ${argValue}`;
+        return `${quotedDefname} = ${argValue}`;
       }
       const quotedValue = typeof argValue === 'string'
         ? QuoteUtils.escape(argValue)
         : argValue;
-      return `${node.defname} = ${quotedValue}`;
+      return `${quotedDefname} = ${quotedValue}`;
     }
 
     // Handle CREATE TYPE boolean flags - preserve quoted case for attributes like "Passedbyvalue"
@@ -6536,7 +6550,11 @@ export class Deparser implements DeparserVisitor {
       }
     }
 
-    return node.defname.toUpperCase();
+    if (node.defnamespace) {
+      return `${QuoteUtils.quoteIdentifier(node.defnamespace)}.${QuoteUtils.quoteIdentifier(node.defname)}`;
+    }
+    const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+    return quotedDefname === node.defname ? node.defname.toUpperCase() : quotedDefname;
   }
 
   private deparseRelOptions(options: Node[], context: DeparserContext): string {
@@ -6693,7 +6711,7 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = ['CREATE', 'FOREIGN', 'DATA', 'WRAPPER'];
 
     if (node.fdwname) {
-      output.push(node.fdwname);
+      output.push(QuoteUtils.quoteIdentifier(node.fdwname));
     }
 
     if (node.func_options && node.func_options.length > 0) {
@@ -6898,7 +6916,7 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = ['PREPARE'];
 
     if (node.name) {
-      output.push(node.name);
+      output.push(QuoteUtils.quoteIdentifier(node.name));
     }
 
     if (node.argtypes && node.argtypes.length > 0) {
@@ -6921,7 +6939,7 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = ['EXECUTE'];
 
     if (node.name) {
-      output.push(node.name);
+      output.push(QuoteUtils.quoteIdentifier(node.name));
     }
 
     if (node.params && node.params.length > 0) {
@@ -6940,7 +6958,7 @@ export class Deparser implements DeparserVisitor {
     if (node.isall) {
       output.push('ALL');
     } else if (node.name) {
-      output.push(node.name);
+      output.push(QuoteUtils.quoteIdentifier(node.name));
     }
 
     return output.join(' ');
@@ -6950,7 +6968,7 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = ['NOTIFY'];
 
     if (node.conditionname) {
-      output.push(node.conditionname);
+      output.push(QuoteUtils.quoteIdentifier(node.conditionname));
     }
 
     if (node.payload !== null && node.payload !== undefined) {
@@ -6965,7 +6983,7 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = ['LISTEN'];
 
     if (node.conditionname) {
-      output.push(node.conditionname);
+      output.push(QuoteUtils.quoteIdentifier(node.conditionname));
     }
 
     return output.join(' ');
@@ -6975,7 +6993,7 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = ['UNLISTEN'];
 
     if (node.conditionname) {
-      output.push(node.conditionname);
+      output.push(QuoteUtils.quoteIdentifier(node.conditionname));
     } else {
       output.push('*');
     }
@@ -8348,9 +8366,11 @@ export class Deparser implements DeparserVisitor {
       const funcCall = node.funccall as any;
 
       if (funcCall.funcname && funcCall.funcname.length > 0) {
-        const funcNameParts = funcCall.funcname.map((nameNode: any) => {
+        const funcNameParts = funcCall.funcname.map((nameNode: any, index: number) => {
           if (nameNode.String) {
-            return nameNode.String.sval;
+            return index === 0
+              ? QuoteUtils.quoteIdentifier(nameNode.String.sval)
+              : QuoteUtils.quoteIdentifierAfterDot(nameNode.String.sval);
           }
           return this.visit(nameNode, context);
         });
@@ -9373,7 +9393,7 @@ export class Deparser implements DeparserVisitor {
     output.push('ON');
 
     if (node.eventname) {
-      output.push(node.eventname);
+      output.push(QuoteUtils.quoteIdentifier(node.eventname));
     }
 
     if (node.whenclause && node.whenclause.length > 0) {
@@ -9449,7 +9469,7 @@ export class Deparser implements DeparserVisitor {
     output.push('USING');
 
     if (node.amname) {
-      output.push(node.amname);
+      output.push(QuoteUtils.quoteIdentifier(node.amname));
     }
 
     if (node.opfamilyname && node.opfamilyname.length > 0) {
@@ -9485,7 +9505,7 @@ export class Deparser implements DeparserVisitor {
     output.push('USING');
 
     if (node.amname) {
-      output.push(node.amname);
+      output.push(QuoteUtils.quoteIdentifier(node.amname));
     }
 
     return output.join(' ');
@@ -9504,7 +9524,7 @@ export class Deparser implements DeparserVisitor {
     output.push('USING');
 
     if (node.amname) {
-      output.push(node.amname);
+      output.push(QuoteUtils.quoteIdentifier(node.amname));
     }
 
     if (node.isDrop) {
@@ -10367,7 +10387,7 @@ export class Deparser implements DeparserVisitor {
             const defValue = defElem.arg;
 
             if (defName && defValue) {
-              return `${defName} = ${this.visit(defValue, context)}`;
+              return `${QuoteUtils.quoteIdentifier(defName)} = ${this.visit(defValue, context)}`;
             }
           }
           return this.visit(def, context);
@@ -10393,7 +10413,7 @@ export class Deparser implements DeparserVisitor {
             const defValue = defElem.arg;
 
             if (defName && defValue) {
-              return `${defName} = ${this.visit(defValue, context)}`;
+              return `${QuoteUtils.quoteIdentifier(defName)} = ${this.visit(defValue, context)}`;
             }
           }
           return this.visit(def, context);
@@ -10422,7 +10442,7 @@ export class Deparser implements DeparserVisitor {
             const defValue = defElem.arg;
 
             if (defName && defValue) {
-              return `${defName} = ${this.visit(defValue, context)}`;
+              return `${QuoteUtils.quoteIdentifier(defName)} = ${this.visit(defValue, context)}`;
             }
           }
           return this.visit(def, context);
@@ -10451,7 +10471,7 @@ export class Deparser implements DeparserVisitor {
             const defValue = defElem.arg;
 
             if (defName && defValue) {
-              return `${defName} = ${this.visit(defValue, context)}`;
+              return `${QuoteUtils.quoteIdentifier(defName)} = ${this.visit(defValue, context)}`;
             }
           }
           return this.visit(def, context);
@@ -10488,7 +10508,7 @@ export class Deparser implements DeparserVisitor {
               } else {
                 valueStr = this.visit(defValue, context);
               }
-              return `${defName} = ${valueStr}`;
+              return `${QuoteUtils.quoteIdentifier(defName)} = ${valueStr}`;
             }
           }
           return this.visit(def, context);
@@ -11277,7 +11297,7 @@ export class Deparser implements DeparserVisitor {
   // NESTED PATH, WITHOUT TIME, NULLS FIRST/LAST or FORMAT JSON instead.
   formatJsonTableColumnName(name: string): string {
     if (['nested', 'without', 'nulls', 'format'].includes(name)) {
-      return `"${name}"`;
+      return QuoteUtils.quoteIdentifierAlways(name);
     }
     return QuoteUtils.quoteIdentifier(name);
   }
@@ -12121,12 +12141,12 @@ export class Deparser implements DeparserVisitor {
       if (node.setstmt.kind === 'VAR_RESET') {
         output.push('RESET');
         if (node.setstmt.name) {
-          output.push(node.setstmt.name);
+          output.push(QuoteUtils.quoteIdentifier(node.setstmt.name));
         }
       } else {
         output.push('SET');
         if (node.setstmt.name) {
-          output.push(node.setstmt.name);
+          output.push(QuoteUtils.quoteIdentifier(node.setstmt.name));
         }
 
         if (node.setstmt.args && node.setstmt.args.length > 0) {
