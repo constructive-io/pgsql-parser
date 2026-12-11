@@ -112,4 +112,19 @@ describe('PL/pgSQL identifier quoting and statement injection prevention', () =>
     const body = deparseSync(parsed);
     expect(body).toContain('"MySchema"."MyCol"%TYPE');
   });
+
+  it('keeps block and record qualifiers separate in block-qualified INTO record field targets', async () => {
+    const plainSql = `CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$\n<<lbl>>\nDECLARE\n  r record;\n  x int;\nBEGIN\n  SELECT 1, 2 INTO lbl.r.col, x;\nEND; $$`;
+    const plainParsed = parsePlPgSQLSync(plainSql) as unknown as PLpgSQLParseResult;
+    const plainBody = deparseSync(plainParsed);
+    expect(plainBody).toContain('INTO lbl.r.col, x');
+    expect(plainBody).not.toContain('"lbl.r"');
+    await testUtils.expectAstMatch('plain block-qualified record field INTO', plainSql);
+
+    const dottedSql = `CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$\n<<"lbl.1">>\nDECLARE\n  "r.1" record;\n  x int;\nBEGIN\n  SELECT 1, 2 INTO "lbl.1"."r.1"."col.1", x;\nEND; $$`;
+    const dottedParsed = parsePlPgSQLSync(dottedSql) as unknown as PLpgSQLParseResult;
+    const dottedBody = deparseSync(dottedParsed);
+    expect(dottedBody).toContain('INTO "lbl.1"."r.1"."col.1", x');
+    await testUtils.expectAstMatch('quoted dotted block-qualified record field INTO', dottedSql);
+  });
 });

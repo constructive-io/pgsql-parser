@@ -2272,6 +2272,26 @@ export class PLpgSQLDeparser {
           if (field.name && datumRefname && field.name !== datumRefname) {
             if (field.name.endsWith(`.${datumRefname}`)) {
               const qualifier = field.name.slice(0, field.name.length - datumRefname.length - 1);
+              if (fieldDatum && 'PLpgSQL_recfield' in fieldDatum && context?.datums) {
+                const parentDatum = context.datums[fieldDatum.PLpgSQL_recfield.recparentno ?? 0];
+                const parentRefname = parentDatum
+                  ? ('PLpgSQL_rec' in parentDatum
+                    ? parentDatum.PLpgSQL_rec.refname
+                    : 'PLpgSQL_var' in parentDatum
+                      ? parentDatum.PLpgSQL_var.refname
+                      : undefined)
+                  : undefined;
+                if (parentRefname && qualifier === parentRefname) {
+                  return `${this.quoteIdent(parentRefname)}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
+                }
+                if (parentRefname && qualifier.endsWith(`.${parentRefname}`)) {
+                  const blockLabel = qualifier.slice(0, qualifier.length - parentRefname.length - 1);
+                  return `${this.quoteIdent(blockLabel)}.${QuoteUtils.quoteIdentifierAfterDot(parentRefname)}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
+                }
+                if (qualifier.includes('.')) {
+                  return `${QuoteUtils.quoteDottedName(qualifier.split('.'))}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
+                }
+              }
               return `${this.quoteIdent(qualifier)}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
             }
             if (field.name.includes('.')) {
