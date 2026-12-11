@@ -105,4 +105,11 @@ describe('PL/pgSQL identifier quoting and statement injection prevention', () =>
     expect(body).toContain('MyTable.MyCol%TYPE');
     await testUtils.expectAstMatch('unquoted uppercase %TYPE/%ROWTYPE', sql);
   });
+
+  it('ignores whitespace around dots in quoted qualified type references', async () => {
+    const sql = `CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$\nDECLARE\n  v "MySchema" . "MyCol"%TYPE;\nBEGIN\n  NULL;\nEND; $$`;
+    const parsed = parsePlPgSQLSync(sql) as unknown as PLpgSQLParseResult;
+    const body = deparseSync(parsed);
+    expect(body).toContain('"MySchema"."MyCol"%TYPE');
+  });
 });

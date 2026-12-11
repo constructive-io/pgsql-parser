@@ -994,6 +994,9 @@ export class PLpgSQLDeparser {
           current += '"';
           i++; // Skip the next quote
         } else {
+          if (!inQuotes && !wasQuoted && current.trim() === '') {
+            current = '';
+          }
           // Toggle quote state
           inQuotes = !inQuotes;
           wasQuoted = true;
@@ -1005,7 +1008,7 @@ export class PLpgSQLDeparser {
           current = '';
           wasQuoted = false;
         }
-      } else {
+      } else if (inQuotes || !wasQuoted || !/\s/.test(ch)) {
         current += ch;
       }
     }
