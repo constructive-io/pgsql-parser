@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.18.17](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Ftransform%4018.18.16...%40pgsql%2Ftransform%4018.18.17) (2026-12-11)
+
+### Bug Fixes
+
+- **security:** quote identifiers across SQL, PL/pgSQL, and transform deparsers ([#413](https://github.com/constructive-io/pgsql-parser/issues/413)) ([f5fe525](https://github.com/constructive-io/pgsql-parser/commit/f5fe525928ce0f2393a3264d3bad8750eabaf73c))
+
 ## [18.18.16](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Ftransform%4018.18.15...%40pgsql%2Ftransform%4018.18.16) (2026-11-28)
 
 **Note:** Version bump only for package @pgsql/transform

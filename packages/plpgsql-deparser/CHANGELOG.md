@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.3.16](https://github.com/constructive-io/pgsql-parser/compare/plpgsql-deparser%4018.3.15...plpgsql-deparser%4018.3.16) (2026-12-11)
+
+### Bug Fixes
+
+- **security:** quote identifiers across SQL, PL/pgSQL, and transform deparsers ([#413](https://github.com/constructive-io/pgsql-parser/issues/413)) ([f5fe525](https://github.com/constructive-io/pgsql-parser/commit/f5fe525928ce0f2393a3264d3bad8750eabaf73c))
+
 ## [18.3.15](https://github.com/constructive-io/pgsql-parser/compare/plpgsql-deparser%4018.3.14...plpgsql-deparser%4018.3.15) (2026-11-28)
 
 **Note:** Version bump only for package plpgsql-deparser

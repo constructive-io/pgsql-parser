@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.8.17](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Ftraverse%4018.8.16...%40pgsql%2Ftraverse%4018.8.17) (2026-12-11)
+
+**Note:** Version bump only for package @pgsql/traverse
+
 ## [18.8.16](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Ftraverse%4018.8.15...%40pgsql%2Ftraverse%4018.8.16) (2026-11-28)
 
 **Note:** Version bump only for package @pgsql/traverse
