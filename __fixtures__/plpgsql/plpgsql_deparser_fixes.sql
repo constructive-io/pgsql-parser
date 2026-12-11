@@ -934,3 +934,83 @@ DECLARE
 BEGIN
   NULL;
 END$$;
+
+-- Test 73: quoted block labels, variable names, and ALIAS declarations
+CREATE FUNCTION test_quoted_labels_and_vars(int) RETURNS void
+LANGUAGE plpgsql AS $$
+<<"my; block">>
+DECLARE
+  "a; DROP TABLE t" int := 1;
+  "has ""quotes""" record;
+  "alias; name" ALIAS FOR $1;
+BEGIN
+  "a; DROP TABLE t" := 2;
+  SELECT 1 INTO "has ""quotes""";
+  EXIT "my; block";
+END "my; block"$$;
+
+-- Test 74: quoted loop labels and loop targets
+CREATE FUNCTION test_quoted_loops() RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+  "r; 1" record;
+  "x; 1" int;
+BEGIN
+  <<"fori; lbl">>
+  FOR "i; 1" IN 1..3 LOOP
+    CONTINUE "fori; lbl";
+  END LOOP "fori; lbl";
+
+  <<"while; lbl">>
+  WHILE false LOOP
+    EXIT "while; lbl";
+  END LOOP "while; lbl";
+
+  <<"loop; lbl">>
+  LOOP
+    EXIT "loop; lbl";
+  END LOOP "loop; lbl";
+
+  <<"fors; lbl">>
+  FOR "r; 1" IN SELECT 1 LOOP
+    EXIT "fors; lbl";
+  END LOOP "fors; lbl";
+
+  <<"dynfors; lbl">>
+  FOR "r; 1" IN EXECUTE 'SELECT 1' LOOP
+    EXIT "dynfors; lbl";
+  END LOOP "dynfors; lbl";
+
+  <<"foreach; lbl">>
+  FOREACH "x; 1" IN ARRAY ARRAY[1, 2] LOOP
+    EXIT "foreach; lbl";
+  END LOOP "foreach; lbl";
+END$$;
+
+-- Test 75: quoted cursors, cursor args, GET DIAGNOSTICS, and EXECUTE INTO
+CREATE FUNCTION test_quoted_cursors_and_targets() RETURNS SETOF int
+LANGUAGE plpgsql AS $$
+DECLARE
+  "cur; 1" CURSOR ("arg; 1" int) FOR SELECT 1;
+  "v; 1" int;
+  r record;
+BEGIN
+  OPEN "cur; 1"(1);
+  FETCH "cur; 1" INTO r;
+  CLOSE "cur; 1";
+  GET DIAGNOSTICS "v; 1" = ROW_COUNT;
+  EXECUTE 'SELECT 1' INTO "v; 1";
+  RETURN NEXT "v; 1";
+END$$;
+
+-- Test 76: block-qualified and dotted INTO targets
+CREATE FUNCTION test_quoted_qualified_into() RETURNS void
+LANGUAGE plpgsql AS $$
+<<"my; lbl">>
+DECLARE
+  "a; x" int;
+  "a.b" int;
+BEGIN
+  SELECT 1, 2 INTO "my; lbl"."a; x", "a.b";
+END "my; lbl"$$;
+

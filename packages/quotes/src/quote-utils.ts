@@ -97,7 +97,7 @@ export class QuoteUtils {
     return QuoteUtils.quoteIdentifier(ident);
   }
 
-  private static quoteIdentifierAlways(ident: string): string {
+  static quoteIdentifierAlways(ident: string): string {
     // Build quoted identifier with escaped embedded quotes
     let result = '"';
     for (let i = 0; i < ident.length; i++) {

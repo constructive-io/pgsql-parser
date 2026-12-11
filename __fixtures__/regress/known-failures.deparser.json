@@ -4,12 +4,7 @@
     "postgres_regress/alter_generic-238.sql",
     "postgres_regress/alter_generic-243.sql",
     "postgres_regress/alter_generic-244.sql",
-    "postgres_regress/alter_generic-245.sql",
-    "postgres_regress/alter_generic-314.sql",
-    "postgres_regress/alter_generic-323.sql"
-  ],
-  "postgres_regress/alter_operator.sql": [
-    "postgres_regress/alter_operator-21.sql"
+    "postgres_regress/alter_generic-245.sql"
   ],
   "postgres_regress/bit.sql": [
     "postgres_regress/bit-17.sql",
@@ -20,7 +15,6 @@
     "postgres_regress/collate.linux.utf8-160.sql"
   ],
   "postgres_regress/collate.sql": [
-    "postgres_regress/collate-126.sql",
     "postgres_regress/collate-143.sql"
   ],
   "postgres_regress/compression.sql": [
@@ -85,7 +79,6 @@
     "postgres_regress/privileges-1029.sql"
   ],
   "postgres_regress/reloptions.sql": [
-    "postgres_regress/reloptions-48.sql",
     "postgres_regress/reloptions-58.sql"
   ],
   "postgres_regress/rules.sql": [
@@ -164,7 +157,6 @@
     "postgres_regress/transactions-486.sql"
   ],
   "postgres_regress/tsdicts.sql": [
-    "postgres_regress/tsdicts-121.sql",
     "postgres_regress/tsdicts-125.sql",
     "postgres_regress/tsdicts-128.sql"
   ],
