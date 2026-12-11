@@ -2249,11 +2249,17 @@ export class PLpgSQLDeparser {
                   ? fieldDatum.PLpgSQL_recfield.fieldname
                   : undefined)
             : undefined;
-          // Preserve block-qualified variable references (e.g., lbl.a), quoting each part
-          // separately, while keeping unqualified identifiers that contain dots (e.g., "a.b") intact.
-          if (field.name && datumRefname && field.name !== datumRefname && field.name.endsWith(`.${datumRefname}`)) {
-            const qualifier = field.name.slice(0, field.name.length - datumRefname.length - 1);
-            return `${this.quoteIdent(qualifier)}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
+          // Preserve block-qualified variable/alias and record-field references (e.g., lbl.a, new.col),
+          // quoting each part separately, while keeping unqualified identifiers with dots (e.g., "a.b") intact.
+          if (field.name && datumRefname && field.name !== datumRefname) {
+            if (field.name.endsWith(`.${datumRefname}`)) {
+              const qualifier = field.name.slice(0, field.name.length - datumRefname.length - 1);
+              return `${this.quoteIdent(qualifier)}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
+            }
+            if (field.name.includes('.')) {
+              return QuoteUtils.quoteDottedName(field.name.split('.'));
+            }
+            return this.quoteIdent(field.name);
           }
           if (fieldDatum) {
             // Recursively get the name, passing context to resolve parent records

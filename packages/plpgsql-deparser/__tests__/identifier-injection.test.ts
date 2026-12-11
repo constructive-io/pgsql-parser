@@ -80,6 +80,10 @@ describe('PL/pgSQL identifier quoting and statement injection prevention', () =>
       `CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ DECLARE "a.b" int; c int; BEGIN SELECT 1, 2 INTO "a.b", c; END; $$`,
     ],
     [
+      'block-qualified INTO alias',
+      `CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ <<"outer; lbl">> DECLARE x int; "a; alias" ALIAS FOR x; y int; BEGIN SELECT 1, 2 INTO "outer; lbl"."a; alias", y; END; $$`,
+    ],
+    [
       'quoted table and column in %ROWTYPE and %TYPE declarations',
       `CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$\nDECLARE\n  r "${id}"%ROWTYPE;\n  v "${id}"."${id}"%TYPE;\nBEGIN\n  NULL;\nEND; $$`,
     ],
