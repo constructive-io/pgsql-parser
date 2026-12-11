@@ -2288,9 +2288,6 @@ export class PLpgSQLDeparser {
                   const blockLabel = qualifier.slice(0, qualifier.length - parentRefname.length - 1);
                   return `${this.quoteIdent(blockLabel)}.${QuoteUtils.quoteIdentifierAfterDot(parentRefname)}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
                 }
-                if (qualifier.includes('.')) {
-                  return `${QuoteUtils.quoteDottedName(qualifier.split('.'))}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
-                }
               }
               return `${this.quoteIdent(qualifier)}.${QuoteUtils.quoteIdentifierAfterDot(datumRefname)}`;
             }

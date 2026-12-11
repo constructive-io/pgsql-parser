@@ -126,5 +126,11 @@ describe('PL/pgSQL identifier quoting and statement injection prevention', () =>
     const dottedBody = deparseSync(dottedParsed);
     expect(dottedBody).toContain('INTO "lbl.1"."r.1"."col.1", x');
     await testUtils.expectAstMatch('quoted dotted block-qualified record field INTO', dottedSql);
+
+    const aliasSql = `CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$\nDECLARE\n  r record;\n  "a.b" ALIAS FOR r;\n  x int;\nBEGIN\n  SELECT 1, 2 INTO "a.b".col, x;\nEND; $$`;
+    const aliasParsed = parsePlPgSQLSync(aliasSql) as unknown as PLpgSQLParseResult;
+    const aliasBody = deparseSync(aliasParsed);
+    expect(aliasBody).toContain('INTO "a.b".col, x');
+    await testUtils.expectAstMatch('quoted dotted record alias INTO', aliasSql);
   });
 });
