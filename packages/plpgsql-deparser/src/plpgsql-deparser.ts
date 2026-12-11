@@ -898,8 +898,16 @@ export class PLpgSQLDeparser {
               ? `%${this.keyword('ROWTYPE')}`
               : `%${this.keyword('TYPE')}`;
           const baseRef = typname.slice(0, typname.length - suffixMatch[0].length).trim();
-          const parts = this.parseQualifiedTypeName(baseRef);
-          return `${QuoteUtils.quoteDottedName(parts)}${normalizedSuffix}${arraySuffix}`;
+          const parts = this.parseQualifiedTypeNameParts(baseRef);
+          const formattedBase = parts.map((part, index) => {
+            if (!part.quoted && /^[a-zA-Z_][a-zA-Z0-9_$]*$/.test(part.value)) {
+              return part.value;
+            }
+            return index === 0
+              ? QuoteUtils.quoteIdentifier(part.value)
+              : QuoteUtils.quoteIdentifierAfterDot(part.value);
+          }).join('.');
+          return `${formattedBase}${normalizedSuffix}${arraySuffix}`;
         }
       }
       
@@ -968,9 +976,14 @@ export class PLpgSQLDeparser {
    * @returns Array of unquoted identifier parts
    */
   private parseQualifiedTypeName(typname: string): string[] {
-    const parts: string[] = [];
+    return this.parseQualifiedTypeNameParts(typname).map(p => p.value);
+  }
+
+  private parseQualifiedTypeNameParts(typname: string): { value: string; quoted: boolean }[] {
+    const parts: { value: string; quoted: boolean }[] = [];
     let current = '';
     let inQuotes = false;
+    let wasQuoted = false;
     
     for (let i = 0; i < typname.length; i++) {
       const ch = typname[i];
@@ -983,12 +996,14 @@ export class PLpgSQLDeparser {
         } else {
           // Toggle quote state
           inQuotes = !inQuotes;
+          wasQuoted = true;
         }
       } else if (ch === '.' && !inQuotes) {
         // Dot outside quotes - separator
         if (current) {
-          parts.push(current.trim());
+          parts.push({ value: wasQuoted ? current : current.trim(), quoted: wasQuoted });
           current = '';
+          wasQuoted = false;
         }
       } else {
         current += ch;
@@ -997,7 +1012,7 @@ export class PLpgSQLDeparser {
     
     // Add the last part
     if (current) {
-      parts.push(current.trim());
+      parts.push({ value: wasQuoted ? current : current.trim(), quoted: wasQuoted });
     }
     
     return parts;

@@ -95,4 +95,14 @@ describe('PL/pgSQL identifier quoting and statement injection prevention', () =>
     expect(body).toContain('"');
     await testUtils.expectAstMatch(name, sql);
   });
+
+  it('preserves unquoted uppercase %TYPE and %ROWTYPE references without forcing quotes', async () => {
+    const sql = `CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$\nDECLARE\n  r MyTable%ROWTYPE;\n  v MyTable.MyCol%TYPE;\nBEGIN\n  NULL;\nEND; $$`;
+    const parsed = parsePlPgSQLSync(sql) as unknown as PLpgSQLParseResult;
+    const body = deparseSync(parsed);
+    expect(body).not.toContain('"');
+    expect(body).toContain('MyTable%ROWTYPE');
+    expect(body).toContain('MyTable.MyCol%TYPE');
+    await testUtils.expectAstMatch('unquoted uppercase %TYPE/%ROWTYPE', sql);
+  });
 });
