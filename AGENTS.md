@@ -41,6 +41,7 @@ Detailed workflow documentation lives in `.agents/skills/`:
 | **Testing & Fixtures** | `.agents/skills/testing-fixtures/SKILL.md` | Fixture-based testing pipeline, adding new test fixtures, kitchen-sink workflow, PL/pgSQL fixtures, transform tests |
 | **Code Generation** | `.agents/skills/code-generation/SKILL.md` | Protobuf codegen (`build:proto`), type inference/generation (`pgsql-types`), keyword generation (`@pgsql/quotes`), version-specific deparsers |
 | **pgsql-lint** | `.agents/skills/pgsql-lint/SKILL.md` | Source-level SQL/PL-pgSQL convention linting (`@pgsql/lint`): running the CLI, authoring rules with `defineRule`/`createLinter`, severity config, source adapters, suppressions |
+| **Deparser identifier quoting** | `.agents/skills/deparser-identifier-quoting/SKILL.md` | Quoting AST identifiers, choosing a QuoteUtils helper, and running the deparser quoting guard |
 
 ## Root Scripts
 

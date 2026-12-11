@@ -921,8 +921,9 @@ export class PLpgSQLDeparser {
         const quoted = trimmed.match(/^"((?:[^"]|"")*)"((?:\[\d*\])*)$/);
         if (quoted) {
           const name = quoted[1].replace(/""/g, '"');
-          return (name === 'char' ? '"char"' : QuoteUtils.quoteIdentifier(name)) + quoted[2];
+          return (name === 'char' ? QuoteUtils.quoteIdentifierAlways(name) : QuoteUtils.quoteIdentifier(name)) + quoted[2];
         }
+        // deparser-quoting-allow -- typname here is a type SQL fragment, not an identifier (e.g. numeric(10,2)).
         return trimmed;
       }
       
@@ -1157,8 +1158,9 @@ export class PLpgSQLDeparser {
               // SQLSTATE conditions are stored as their raw 5-character code
               // (e.g. '23503'); named conditions are lowercase identifiers.
               if (/^[0-9A-Z]{5}$/.test(condname)) {
-                return `${kw('SQLSTATE')} '${condname}'`;
+                return `${kw('SQLSTATE')} ${QuoteUtils.formatEString(condname)}`;
               }
+              // deparser-quoting-allow -- OTHERS is a grammar keyword, not an identifier.
               return condname.toLowerCase() === 'others' ? condname : this.quoteIdent(condname);
             }
             return 'OTHERS';
@@ -1667,7 +1669,7 @@ export class PLpgSQLDeparser {
     // as `SQLSTATE '22012'`; named conditions are lowercase identifiers.
     if (raise.condname) {
       if (/^[0-9A-Z]{5}$/.test(raise.condname)) {
-        parts.push(`${kw('SQLSTATE')} '${raise.condname}'`);
+        parts.push(`${kw('SQLSTATE')} ${QuoteUtils.formatEString(raise.condname)}`);
       } else {
         parts.push(this.quoteIdent(raise.condname));
       }
