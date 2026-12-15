@@ -1,7 +1,18 @@
 # Publishing Guide
 
-`main` tracks PostgreSQL 18. The PostgreSQL 18 packages are the workspace packages themselves and are
-published from the root with `pnpm lerna publish` (dist-tag `latest`).
+`main` tracks PostgreSQL 18. Run [Publish npm packages](https://github.com/constructive-io/pgsql-parser/actions/workflows/npm-publish.yaml)
+from `main` and approve the `npm-publish` deployment. The workflow builds and tests the workspace,
+publishes via Lerna to `latest`, and updates `pg18` for `pgsql-parser` and `pgsql-deparser`.
+
+To repair just the `pg18` tags, select `dist_tag_only` when dispatching. The workflow uses the
+versions in the two package manifests on `main` and checks that both are already on npm before
+moving either tag. It does not bump or publish packages or change `latest`.
+
+Set up the `npm-publish` environment in GitHub with required reviewers, restrict deployments to
+`main`, and add an environment secret named `NPM_TOKEN`. Use a granular npm access token with
+read-write access to the published workspace packages and Bypass 2FA enabled. npm trusted
+publishing does not authorize `npm dist-tag add`. Normal releases also use the workflow's
+`GITHUB_TOKEN` to push Lerna's release commit and tags.
 
 `pgsql-parser` and `pgsql-deparser` are also published for PostgreSQL 13–17, each under its own npm
 dist-tag (`pg13` … `pg17`). Those packages are generated from `main` on demand; nothing about them is

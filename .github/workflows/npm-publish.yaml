@@ -1,0 +1,99 @@
+name: Publish npm packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      dist_tag_only:
+        description: 'Repair pg18 tags using the published versions on main without releasing'
+        type: boolean
+        default: false
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: npm-publish
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        if: '!inputs.dist_tag_only'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://registry.npmjs.org
+
+      - name: Install
+        if: '!inputs.dist_tag_only'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        if: '!inputs.dist_tag_only'
+        run: pnpm build
+
+      - name: Test
+        if: '!inputs.dist_tag_only'
+        run: pnpm test
+
+      - name: Verify checkout is still current on main
+        shell: bash
+        run: |
+          git fetch --no-tags origin main
+          if [[ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]]; then
+            echo '::error::main has advanced; dispatch a new run from main.'
+            exit 1
+          fi
+
+      - name: Publish with Lerna
+        if: '!inputs.dist_tag_only'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          : "${NODE_AUTH_TOKEN:?Configure NPM_TOKEN in the npm-publish environment}"
+          pnpm lerna publish --dist-tag latest --yes
+
+      - name: Update pg18 dist-tags
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          : "${NODE_AUTH_TOKEN:?Configure NPM_TOKEN in the npm-publish environment}"
+          specs=()
+          for directory in deparser parser; do
+            manifest="./packages/$directory/package.json"
+            name="$(node -p "require('$manifest').name")"
+            version="$(node -p "require('$manifest').version")"
+            spec="$name@$version"
+            if [[ "$(npm view "$spec" version --prefer-online)" != "$version" ]]; then
+              echo "::error::$spec is not published; cannot update pg18."
+              exit 1
+            fi
+            specs+=("$spec")
+          done
+
+          for spec in "${specs[@]}"; do
+            npm dist-tag add "$spec" pg18
+          done
