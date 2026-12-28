@@ -154,6 +154,25 @@ describe('AST enum-like values', () => {
   });
 });
 
+describe('AST enum-like values that are not strings', () => {
+  it.each([
+    ['CREATE UNLOGGED TABLE t (a int)', 'relpersistence', 'u'],
+    ['CREATE TABLE t (a int REFERENCES r (id) ON UPDATE CASCADE)', 'fk_upd_action', 'c'],
+    ['SELECT * FROM t FOR UPDATE NOWAIT', 'waitPolicy', 'LockWaitError'],
+  ])('rejects a one-element array in %s (%s)', (sql, field, original) => {
+    let edits = 0;
+    const tree = JSON.parse(JSON.stringify(parseSync(sql), (key, current) => {
+      if (key === field && current === original) {
+        edits++;
+        return [current];
+      }
+      return current;
+    }));
+    expect(edits).toBe(1);
+    expect(() => deparseSync(tree)).toThrow(Error);
+  });
+});
+
 describe('AST operator class items', () => {
   it.each([
     'ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int)',

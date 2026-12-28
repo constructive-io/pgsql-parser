@@ -45,8 +45,8 @@ function keywordValue(value: unknown, allowed: readonly string[], label: string)
   return keyword;
 }
 
-function keywordFor(value: string | undefined, keywords: Readonly<Record<string, string>>, label: string): string {
-  if (value === undefined || !Object.hasOwn(keywords, value)) {
+function keywordFor(value: unknown, keywords: Readonly<Record<string, string>>, label: string): string {
+  if (typeof value !== 'string' || !Object.hasOwn(keywords, value)) {
     throw new Error(`Invalid ${label}`);
   }
   return keywords[value];
