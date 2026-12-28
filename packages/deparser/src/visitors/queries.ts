@@ -25,13 +25,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
       output.push(this.WithClause(node.withClause, context));
     }
 
-    if (!node.op || node.op === 'SETOP_NONE') {
-      if (node.valuesLists == null) {
-        if (!context.isPretty() || !node.targetList) {
-          output.push('SELECT');
-        }
-      }
-    }else {
+    if (node.op && node.op !== 'SETOP_NONE') {
       const leftStmt = this.SelectStmt(node.larg as t.SelectStmt, context);
       const rightStmt = this.SelectStmt(node.rarg as t.SelectStmt, context);
 
@@ -82,62 +76,27 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
       }
     }
 
-    // Handle DISTINCT clause - in pretty mode, we'll include it in the SELECT clause
-    let distinctPart = '';
+    let select = 'SELECT';
     if (node.distinctClause) {
       const distinctClause = ListUtils.unwrapList(node.distinctClause);
       if (distinctClause.length > 0 && Object.keys(distinctClause[0]).length > 0) {
         const clause = distinctClause
           .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
           .join(', ');
-        distinctPart = ' DISTINCT ON ' + context.parens(clause);
+        select += ' DISTINCT ON ' + context.parens(clause);
       } else {
-        distinctPart = ' DISTINCT';
-      }
-
-      if (!context.isPretty()) {
-        if (distinctClause.length > 0 && Object.keys(distinctClause[0]).length > 0) {
-          output.push('DISTINCT ON');
-          const clause = distinctClause
-            .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
-            .join(', ');
-          output.push(context.parens(clause));
-        } else {
-          output.push('DISTINCT');
-        }
+        select += ' DISTINCT';
       }
     }
 
-    if (node.targetList) {
-      const targetList = ListUtils.unwrapList(node.targetList);
-      if (context.isPretty()) {
-        if (targetList.length === 1) {
-          const targetNode = targetList[0] as Node;
-          const target = this.visit(targetNode, context.spawn('SelectStmt'));
-
-          // Check if single target is complex - if so, use multiline format
-          if (this.isComplexSelectTarget(targetNode)) {
-            output.push('SELECT' + distinctPart);
-            output.push(context.indent(target));
-          } else {
-            output.push('SELECT' + distinctPart + ' ' + target);
-          }
-        } else {
-          const targetStrings = targetList
-            .map(e => {
-              const targetStr = this.visit(e as Node, context.spawn('SelectStmt'));
-              return context.indent(targetStr);
-            });
-          const formattedTargets = targetStrings.join(',' + context.newline());
-          output.push('SELECT' + distinctPart);
-          output.push(formattedTargets);
-        }
-      } else {
-        const targets = targetList
-          .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
-          .join(', ');
-        output.push(targets);
-      }
+    const targetList = ListUtils.unwrapList(node.targetList);
+    const targets = targetList.map(e => this.visit(e as Node, context.spawn('SelectStmt')));
+    if (targets.length === 1 && !this.isComplexSelectTarget(targetList[0])) {
+      output.push(select + ' ' + targets[0]);
+    } else if (targets.length > 0) {
+      output.push(context.clause(select, targets));
+    } else if ((!node.op || node.op === 'SETOP_NONE') && node.valuesLists == null) {
+      output.push(select);
     }
 
     if (node.intoClause) {
@@ -158,73 +117,25 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     }
 
     if (node.whereClause) {
-      if (context.isPretty()) {
-        output.push('WHERE');
-        const whereExpr = this.visit(node.whereClause as Node, context);
-        const lines = whereExpr.split(context.newline());
-        const indentedLines = lines.map((line, index) => {
-          if (index === 0) {
-            return context.indent(line);
-          }
-          return line;
-        });
-        output.push(indentedLines.join(context.newline()));
-      } else {
-        output.push('WHERE');
-        output.push(this.visit(node.whereClause as Node, context));
-      }
+      output.push(context.condition('WHERE', this.visit(node.whereClause as Node, context)));
     }
 
     if (node.valuesLists) {
-      if (context.isPretty()) {
-        output.push('VALUES');
-        const lists = ListUtils.unwrapList(node.valuesLists).map(list => {
-          const values = ListUtils.unwrapList(list).map(val => this.visit(val as Node, context));
-          return context.parens(values.join(', '));
-        });
-        const indentedTuples = lists.map(tuple => {
-          return context.indent(tuple);
-        });
-        output.push(indentedTuples.join(',\n'));
-      } else {
-        output.push('VALUES');
-        const lists = ListUtils.unwrapList(node.valuesLists).map(list => {
-          const values = ListUtils.unwrapList(list).map(val => this.visit(val as Node, context));
-          return context.parens(values.join(', '));
-        });
-        output.push(lists.join(', '));
-      }
+      const lists = ListUtils.unwrapList(node.valuesLists).map(list => {
+        const values = ListUtils.unwrapList(list).map(val => this.visit(val as Node, context));
+        return context.parens(values.join(', '));
+      });
+      output.push(context.clause('VALUES', lists));
     }
 
     if (node.groupClause) {
-      const groupList = ListUtils.unwrapList(node.groupClause);
-      if (context.isPretty()) {
-        const groupItems = groupList
-          .map(e => {
-            const groupStr = this.visit(e as Node, context.spawn('SelectStmt', { indentLevel: context.indentLevel + 1 }));
-            return context.indent(groupStr);
-          })
-          .join(',' + context.newline());
-        output.push('GROUP BY');
-        output.push(groupItems);
-      } else {
-        output.push('GROUP BY');
-        const groupItems = groupList
-          .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
-          .join(', ');
-        output.push(groupItems);
-      }
+      const itemContext = context.spawn('SelectStmt', { indentLevel: context.indentLevel + 1 });
+      const groupItems = ListUtils.unwrapList(node.groupClause).map(e => this.visit(e as Node, itemContext));
+      output.push(context.clause('GROUP BY', groupItems));
     }
 
     if (node.havingClause) {
-      if (context.isPretty()) {
-        output.push('HAVING');
-        const havingStr = this.visit(node.havingClause as Node, context);
-        output.push(context.indent(havingStr));
-      } else {
-        output.push('HAVING');
-        output.push(this.visit(node.havingClause as Node, context));
-      }
+      output.push(context.clause('HAVING', [this.visit(node.havingClause as Node, context)]));
     }
 
     if (node.windowClause) {
@@ -237,23 +148,9 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     }
 
     if (node.sortClause) {
-      const sortList = ListUtils.unwrapList(node.sortClause);
-      if (context.isPretty()) {
-        const sortItems = sortList
-          .map(e => {
-            const sortStr = this.visit(e as Node, context.spawn('SelectStmt', { indentLevel: context.indentLevel + 1 }));
-            return context.indent(sortStr);
-          })
-          .join(',' + context.newline());
-        output.push('ORDER BY');
-        output.push(sortItems);
-      } else {
-        output.push('ORDER BY');
-        const sortItems = sortList
-          .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
-          .join(', ');
-        output.push(sortItems);
-      }
+      const itemContext = context.spawn('SelectStmt', { indentLevel: context.indentLevel + 1 });
+      const sortItems = ListUtils.unwrapList(node.sortClause).map(e => this.visit(e as Node, itemContext));
+      output.push(context.clause('ORDER BY', sortItems));
     }
 
     if (node.limitOption === 'LIMIT_OPTION_WITH_TIES') {
@@ -282,11 +179,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
       output.push(lockingClauses);
     }
 
-    if (context.isPretty()) {
-      const filteredOutput = output.filter(item => item.trim() !== '');
-      return filteredOutput.join(context.newline());
-    }
-    return output.join(' ');
+    return context.lines(output);
   }
 
   private isComplexSelectTarget(node: any): boolean {
@@ -369,13 +262,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
       const insertContext = context.spawn('InsertStmt', { insertColumns: true });
       const columnNames = cols.map(col => this.visit(col as Node, insertContext));
 
-      if (context.isPretty()) {
-        // Always format columns in multiline parentheses for pretty printing
-        const indentedColumns = columnNames.map(col => context.indent(col));
-        output.push('(\n' + indentedColumns.join(',\n') + '\n)');
-      } else {
-        output.push(context.parens(columnNames.join(', ')));
-      }
+      output.push(context.block(columnNames));
     }
 
     if (node.override === 'OVERRIDING_USER_VALUE') {
@@ -429,13 +316,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
           } else {
             const updateContext = context.spawn('UpdateStmt', { update: true });
             const targets = targetList.map(target => this.visit(target as Node, updateContext));
-            if (context.isPretty()) {
-              // Put each assignment on its own line for pretty printing
-              const indentedTargets = targets.map(target => context.indent(target));
-              output[output.length - 1] += '\n' + indentedTargets.join(',\n');
-            } else {
-              output.push(targets.join(', '));
-            }
+            output[output.length - 1] = context.clause(output[output.length - 1], targets);
           }
         }
 
@@ -572,18 +453,8 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     }
 
     if (node.ctes && node.ctes.length > 0) {
-      const ctes = ListUtils.unwrapList(node.ctes);
-      if (context.isPretty()) {
-        const cteStrings = ctes.map((cte, index) => {
-          const cteStr = this.visit(cte, context);
-          const prefix = index === 0 ? context.newline() : ',' + context.newline();
-          return prefix + context.indent(cteStr);
-        });
-        output.push(cteStrings.join(''));
-      } else {
-        const cteStrings = ctes.map(cte => this.visit(cte, context));
-        output.push(cteStrings.join(', '));
-      }
+      const ctes = ListUtils.unwrapList(node.ctes).map(cte => this.visit(cte, context));
+      return context.clause(output.join(' '), ctes);
     }
 
     return output.join(' ');
@@ -904,46 +775,23 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
         rargStr = `(${rargStr})`;
       }
 
-      if (context.isPretty()) {
-        output.push(context.newline() + joinStr + ' ' + rargStr);
-      } else {
-        output.push(joinStr + ' ' + rargStr);
-      }
+      output.push(joinStr + ' ' + rargStr);
     } else {
-      if (context.isPretty()) {
-        output.push(context.newline() + joinStr);
-      } else {
-        output.push(joinStr);
-      }
+      output.push(joinStr);
     }
+
+    // Each join starts its own line when pretty
+    let result = context.lines(output);
 
     if (node.usingClause && node.usingClause.length > 0) {
       const usingList = ListUtils.unwrapList(node.usingClause);
       const columnNames = usingList.map(col => this.visit(col, context));
-      if (context.isPretty()) {
-        output.push(` USING (${columnNames.join(', ')})`);
-      } else {
-        output.push(`USING (${columnNames.join(', ')})`);
-      }
+      result += ` USING (${columnNames.join(', ')})`;
     } else if (node.quals) {
       const qualsStr = this.visit(node.quals, context);
-      if (context.isPretty()) {
-        // For complex JOIN conditions, format with proper indentation
-        if (qualsStr.includes('AND') || qualsStr.includes('OR') || qualsStr.length > 50) {
-          output.push(` ON${context.newline()}${context.indent(qualsStr)}`);
-        } else {
-          output.push(` ON ${qualsStr}`);
-        }
-      } else {
-        output.push(`ON ${qualsStr}`);
-      }
-    }
-
-    let result;
-    if (context.isPretty()) {
-      result = output.join('');
-    } else {
-      result = output.join(' ');
+      // A long or compound condition goes on its own line when pretty
+      const ownLine = qualsStr.includes('AND') || qualsStr.includes('OR') || qualsStr.length > 50;
+      result += ownLine ? ' ' + context.clause('ON', [qualsStr]) : ` ON ${qualsStr}`;
     }
 
     if (node.join_using_alias && node.join_using_alias.aliasname) {

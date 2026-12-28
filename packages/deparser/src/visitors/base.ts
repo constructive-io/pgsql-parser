@@ -97,6 +97,52 @@ export class DeparserContext {
   isPretty(): boolean {
     return this.formatter.isPretty();
   }
+
+  /** Items of a clause: one per indented line when pretty, otherwise on one line. */
+  list(items: string[], separator: string = ','): string {
+    if (!this.prettyMode) {
+      return items.join(separator + ' ');
+    }
+    return items.map(item => this.indent(item)).join(separator + this.newline());
+  }
+
+  /** A keyword followed by its items. */
+  clause(keyword: string, items: string[], separator: string = ','): string {
+    return keyword + (this.prettyMode ? this.newline() : ' ') + this.list(items, separator);
+  }
+
+  /** A parenthesized list. */
+  block(items: string[], separator: string = ','): string {
+    if (!this.prettyMode) {
+      return this.parens(items.join(separator + ' '));
+    }
+    return this.parens(this.newline() + this.list(items, separator) + this.newline());
+  }
+
+  /** The clauses of a statement: one per line when pretty. */
+  lines(clauses: string[]): string {
+    if (!this.prettyMode) {
+      return clauses.join(' ');
+    }
+    return clauses.filter(clause => clause.trim() !== '').join(this.newline());
+  }
+
+  /** A sub-clause that starts its own indented line when pretty. */
+  ownLine(text: string): string {
+    return this.prettyMode ? this.newline() + this.indent(text) : ' ' + text;
+  }
+
+  /**
+   * A keyword and its condition. BoolExpr indents its own AND / OR lines,
+   * so only the first line of the condition is indented here.
+   */
+  condition(keyword: string, expression: string): string {
+    if (!this.prettyMode) {
+      return keyword + ' ' + expression;
+    }
+    const [first, ...rest] = expression.split(this.newline());
+    return [keyword, this.indent(first), ...rest].join(this.newline());
+  }
 }
 
 export interface DeparserVisitor {
