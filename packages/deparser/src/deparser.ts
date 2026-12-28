@@ -3,6 +3,13 @@ import { Node } from '@pgsql/types';
 import * as t from '@pgsql/types';
 
 import { ListUtils } from './utils/list-utils';
+import {
+  DROP_UNSUPPORTED_OBJECT_TYPES,
+  GRANT_NAMED_OBJECT_TYPES,
+  GRANT_PLURAL_KEYWORDS,
+  OBJECT_TYPE_KEYWORDS,
+  RENAME_UNSUPPORTED_OBJECT_TYPES,
+} from './utils/object-type-keywords';
 import { SqlFormatter } from './utils/sql-formatter';
 import { DeparserContext, DeparserVisitor } from './visitors/base';
 import { isVisitedNodeTag, NodeVisitors } from './visitors/node-tags';
@@ -341,119 +348,11 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return `${base}${counter}$`;
   }
 
-  /**
-   * Maps ObjectType enum values to their corresponding SQL keywords
-   * Used by AlterOwnerStmt, AlterObjectSchemaStmt, and other statements that need object type keywords
-   */
   private getObjectTypeKeyword(objectType: string): string {
-    switch (objectType) {
-    case 'OBJECT_TABLE':
-      return 'TABLE';
-    case 'OBJECT_VIEW':
-      return 'VIEW';
-    case 'OBJECT_INDEX':
-      return 'INDEX';
-    case 'OBJECT_SEQUENCE':
-      return 'SEQUENCE';
-    case 'OBJECT_FUNCTION':
-      return 'FUNCTION';
-    case 'OBJECT_PROCEDURE':
-      return 'PROCEDURE';
-    case 'OBJECT_SCHEMA':
-      return 'SCHEMA';
-    case 'OBJECT_DATABASE':
-      return 'DATABASE';
-    case 'OBJECT_DOMAIN':
-      return 'DOMAIN';
-    case 'OBJECT_AGGREGATE':
-      return 'AGGREGATE';
-    case 'OBJECT_CONVERSION':
-      return 'CONVERSION';
-    case 'OBJECT_LANGUAGE':
-      return 'LANGUAGE';
-    case 'OBJECT_OPERATOR':
-      return 'OPERATOR';
-    case 'OBJECT_OPFAMILY':
-      return 'OPERATOR FAMILY';
-    case 'OBJECT_OPCLASS':
-      return 'OPERATOR CLASS';
-    case 'OBJECT_TSDICTIONARY':
-      return 'TEXT SEARCH DICTIONARY';
-    case 'OBJECT_TSCONFIGURATION':
-      return 'TEXT SEARCH CONFIGURATION';
-    case 'OBJECT_EVENT_TRIGGER':
-      return 'EVENT TRIGGER';
-    case 'OBJECT_FDW':
-      return 'FOREIGN DATA WRAPPER';
-    case 'OBJECT_FOREIGN_SERVER':
-      return 'SERVER';
-    case 'OBJECT_TYPE':
-      return 'TYPE';
-    case 'OBJECT_COLLATION':
-      return 'COLLATION';
-    case 'OBJECT_PUBLICATION':
-      return 'PUBLICATION';
-    case 'OBJECT_ACCESS_METHOD':
-      return 'ACCESS METHOD';
-    case 'OBJECT_AMOP':
-      return 'OPERATOR CLASS';
-    case 'OBJECT_AMPROC':
-      return 'OPERATOR CLASS';
-    case 'OBJECT_ATTRIBUTE':
-      return 'ATTRIBUTE';
-    case 'OBJECT_CAST':
-      return 'CAST';
-    case 'OBJECT_COLUMN':
-      return 'COLUMN';
-    case 'OBJECT_DEFAULT':
-      return 'DEFAULT';
-    case 'OBJECT_DEFACL':
-      return 'DEFAULT PRIVILEGES';
-    case 'OBJECT_DOMCONSTRAINT':
-      return 'DOMAIN';
-    case 'OBJECT_EXTENSION':
-      return 'EXTENSION';
-    case 'OBJECT_FOREIGN_TABLE':
-      return 'FOREIGN TABLE';
-    case 'OBJECT_LARGEOBJECT':
-      return 'LARGE OBJECT';
-    case 'OBJECT_MATVIEW':
-      return 'MATERIALIZED VIEW';
-    case 'OBJECT_PARAMETER_ACL':
-      return 'PARAMETER';
-    case 'OBJECT_POLICY':
-      return 'POLICY';
-    case 'OBJECT_PUBLICATION_NAMESPACE':
-      return 'PUBLICATION';
-    case 'OBJECT_PUBLICATION_REL':
-      return 'PUBLICATION';
-    case 'OBJECT_ROLE':
-      return 'ROLE';
-    case 'OBJECT_ROUTINE':
-      return 'ROUTINE';
-    case 'OBJECT_RULE':
-      return 'RULE';
-    case 'OBJECT_STATISTIC_EXT':
-      return 'STATISTICS';
-    case 'OBJECT_SUBSCRIPTION':
-      return 'SUBSCRIPTION';
-    case 'OBJECT_TABCONSTRAINT':
-      return 'CONSTRAINT';
-    case 'OBJECT_TABLESPACE':
-      return 'TABLESPACE';
-    case 'OBJECT_TRANSFORM':
-      return 'TRANSFORM';
-    case 'OBJECT_TRIGGER':
-      return 'TRIGGER';
-    case 'OBJECT_TSPARSER':
-      return 'TEXT SEARCH PARSER';
-    case 'OBJECT_TSTEMPLATE':
-      return 'TEXT SEARCH TEMPLATE';
-    case 'OBJECT_USER_MAPPING':
-      return 'USER MAPPING';
-    default:
+    if (!Object.prototype.hasOwnProperty.call(OBJECT_TYPE_KEYWORDS, objectType)) {
       throw new Error(`Unsupported objectType: ${objectType}`);
     }
+    return OBJECT_TYPE_KEYWORDS[objectType as t.ObjectType];
   }
 
   deparse(node: Node, context?: DeparserContext): string | null {
@@ -4440,161 +4339,10 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     const output: string[] = ['DROP'];
 
     if (node.removeType) {
-      switch (node.removeType) {
-      case 'OBJECT_TABLE':
-        output.push('TABLE');
-        break;
-      case 'OBJECT_VIEW':
-        output.push('VIEW');
-        break;
-      case 'OBJECT_INDEX':
-        output.push('INDEX');
-        break;
-      case 'OBJECT_SEQUENCE':
-        output.push('SEQUENCE');
-        break;
-      case 'OBJECT_SCHEMA':
-        output.push('SCHEMA');
-        break;
-      case 'OBJECT_FUNCTION':
-        output.push('FUNCTION');
-        break;
-      case 'OBJECT_PROCEDURE':
-        output.push('PROCEDURE');
-        break;
-      case 'OBJECT_DATABASE':
-        output.push('DATABASE');
-        break;
-      case 'OBJECT_EXTENSION':
-        output.push('EXTENSION');
-        break;
-      case 'OBJECT_TYPE':
-        output.push('TYPE');
-        break;
-      case 'OBJECT_DOMAIN':
-        output.push('DOMAIN');
-        break;
-      case 'OBJECT_TRIGGER':
-        output.push('TRIGGER');
-        break;
-      case 'OBJECT_RULE':
-        output.push('RULE');
-        break;
-      case 'OBJECT_POLICY':
-        output.push('POLICY');
-        break;
-      case 'OBJECT_ROLE':
-        output.push('ROLE');
-        break;
-
-      case 'OBJECT_TABLESPACE':
-        output.push('TABLESPACE');
-        break;
-      case 'OBJECT_FOREIGN_SERVER':
-        output.push('SERVER');
-        break;
-      case 'OBJECT_FDW':
-        output.push('FOREIGN DATA WRAPPER');
-        break;
-      case 'OBJECT_PUBLICATION':
-        output.push('PUBLICATION');
-        break;
-      case 'OBJECT_SUBSCRIPTION':
-        output.push('SUBSCRIPTION');
-        break;
-      case 'OBJECT_CAST':
-        output.push('CAST');
-        break;
-      case 'OBJECT_TRANSFORM':
-        output.push('TRANSFORM');
-        break;
-      case 'OBJECT_ACCESS_METHOD':
-        output.push('ACCESS METHOD');
-        break;
-      case 'OBJECT_OPERATOR':
-        output.push('OPERATOR');
-        break;
-      case 'OBJECT_FOREIGN_TABLE':
-        output.push('FOREIGN TABLE');
-        break;
-      case 'OBJECT_MATVIEW':
-        output.push('MATERIALIZED VIEW');
-        break;
-      case 'OBJECT_OPCLASS':
-        output.push('OPERATOR CLASS');
-        break;
-      case 'OBJECT_OPFAMILY':
-        output.push('OPERATOR FAMILY');
-        break;
-      case 'OBJECT_COLLATION':
-        output.push('COLLATION');
-        break;
-      case 'OBJECT_CONVERSION':
-        output.push('CONVERSION');
-        break;
-      case 'OBJECT_LANGUAGE':
-        output.push('LANGUAGE');
-        break;
-      case 'OBJECT_LARGEOBJECT':
-        output.push('LARGE OBJECT');
-        break;
-      case 'OBJECT_AGGREGATE':
-        output.push('AGGREGATE');
-        break;
-      case 'OBJECT_STATISTIC_EXT':
-        output.push('STATISTICS');
-        break;
-      case 'OBJECT_EVENT_TRIGGER':
-        output.push('EVENT TRIGGER');
-        break;
-      case 'OBJECT_AMOP':
-        output.push('OPERATOR CLASS');
-        break;
-      case 'OBJECT_AMPROC':
-        output.push('OPERATOR CLASS');
-        break;
-      case 'OBJECT_ATTRIBUTE':
-        output.push('ATTRIBUTE');
-        break;
-      case 'OBJECT_DEFAULT':
-        output.push('DEFAULT');
-        break;
-      case 'OBJECT_DEFACL':
-        output.push('DEFAULT PRIVILEGES');
-        break;
-      case 'OBJECT_PARAMETER_ACL':
-        output.push('PARAMETER');
-        break;
-      case 'OBJECT_PUBLICATION_NAMESPACE':
-        output.push('PUBLICATION');
-        break;
-      case 'OBJECT_PUBLICATION_REL':
-        output.push('PUBLICATION');
-        break;
-      case 'OBJECT_ROUTINE':
-        output.push('ROUTINE');
-        break;
-      case 'OBJECT_TABCONSTRAINT':
-        output.push('CONSTRAINT');
-        break;
-      case 'OBJECT_TSCONFIGURATION':
-        output.push('TEXT SEARCH CONFIGURATION');
-        break;
-      case 'OBJECT_TSDICTIONARY':
-        output.push('TEXT SEARCH DICTIONARY');
-        break;
-      case 'OBJECT_TSPARSER':
-        output.push('TEXT SEARCH PARSER');
-        break;
-      case 'OBJECT_TSTEMPLATE':
-        output.push('TEXT SEARCH TEMPLATE');
-        break;
-      case 'OBJECT_USER_MAPPING':
-        output.push('USER MAPPING');
-        break;
-      default:
+      if (DROP_UNSUPPORTED_OBJECT_TYPES.includes(node.removeType)) {
         throw new Error(`Unsupported DROP object type: ${node.removeType}`);
       }
+      output.push(this.getObjectTypeKeyword(node.removeType));
     }
 
     if (node.concurrent) {
@@ -4883,35 +4631,11 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   AlterTableStmt(node: t.AlterTableStmt, context: DeparserContext): string {
     const output: string[] = ['ALTER'];
 
-    if (node.objtype) {
-      switch (node.objtype) {
-      case 'OBJECT_TABLE':
-        output.push('TABLE');
-        break;
-      case 'OBJECT_INDEX':
-        output.push('INDEX');
-        break;
-      case 'OBJECT_SEQUENCE':
-        output.push('SEQUENCE');
-        break;
-      case 'OBJECT_VIEW':
-        output.push('VIEW');
-        break;
-      case 'OBJECT_MATVIEW':
-        output.push('MATERIALIZED VIEW');
-        break;
-      case 'OBJECT_FOREIGN_TABLE':
-        output.push('FOREIGN TABLE');
-        break;
-      case 'OBJECT_TYPE':
-        output.push('TYPE');
-        break;
-      default:
-        output.push('TABLE');
-      }
-    } else {
-      output.push('TABLE');
-    }
+    const alterable: t.ObjectType[] = [
+      'OBJECT_TABLE', 'OBJECT_INDEX', 'OBJECT_SEQUENCE', 'OBJECT_VIEW',
+      'OBJECT_MATVIEW', 'OBJECT_FOREIGN_TABLE', 'OBJECT_TYPE',
+    ];
+    output.push(alterable.includes(node.objtype) ? this.getObjectTypeKeyword(node.objtype) : 'TABLE');
 
     if (node.missing_ok) {
       output.push('IF EXISTS');
@@ -6933,88 +6657,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     const output: string[] = ['COMMENT ON'];
 
     if (node.objtype) {
-      switch (node.objtype) {
-      case 'OBJECT_TABLE':
-        output.push('TABLE');
-        break;
-      case 'OBJECT_COLUMN':
-        output.push('COLUMN');
-        break;
-      case 'OBJECT_INDEX':
-        output.push('INDEX');
-        break;
-      case 'OBJECT_FUNCTION':
-        output.push('FUNCTION');
-        break;
-      case 'OBJECT_VIEW':
-        output.push('VIEW');
-        break;
-      case 'OBJECT_SCHEMA':
-        output.push('SCHEMA');
-        break;
-      case 'OBJECT_DATABASE':
-        output.push('DATABASE');
-        break;
-      case 'OBJECT_MATVIEW':
-        output.push('MATERIALIZED VIEW');
-        break;
-      case 'OBJECT_TABCONSTRAINT':
-        output.push('CONSTRAINT');
-        break;
-      case 'OBJECT_DOMCONSTRAINT':
-        output.push('CONSTRAINT');
-        break;
-      case 'OBJECT_TRIGGER':
-        output.push('TRIGGER');
-        break;
-      case 'OBJECT_FDW':
-        output.push('FOREIGN DATA WRAPPER');
-        break;
-      case 'OBJECT_EVENT_TRIGGER':
-        output.push('EVENT TRIGGER');
-        break;
-      case 'OBJECT_FOREIGN_SERVER':
-        output.push('SERVER');
-        break;
-      case 'OBJECT_FOREIGN_TABLE':
-        output.push('FOREIGN TABLE');
-        break;
-      case 'OBJECT_STATISTIC_EXT':
-        output.push('STATISTICS');
-        break;
-      case 'OBJECT_LARGEOBJECT':
-        output.push('LARGE OBJECT');
-        break;
-      case 'OBJECT_OPERATOR':
-        output.push('OPERATOR');
-        break;
-      case 'OBJECT_OPCLASS':
-        output.push('OPERATOR CLASS');
-        break;
-      case 'OBJECT_OPFAMILY':
-        output.push('OPERATOR FAMILY');
-        break;
-      case 'OBJECT_POLICY':
-        output.push('POLICY');
-        break;
-      case 'OBJECT_TSPARSER':
-        output.push('TEXT SEARCH PARSER');
-        break;
-      case 'OBJECT_TSDICTIONARY':
-        output.push('TEXT SEARCH DICTIONARY');
-        break;
-      case 'OBJECT_TSTEMPLATE':
-        output.push('TEXT SEARCH TEMPLATE');
-        break;
-      case 'OBJECT_TSCONFIGURATION':
-        output.push('TEXT SEARCH CONFIGURATION');
-        break;
-      case 'OBJECT_TRANSFORM':
-        output.push('TRANSFORM');
-        break;
-      default:
-        output.push(this.getObjectTypeKeyword(node.objtype));
-      }
+      output.push(node.objtype === 'OBJECT_DOMCONSTRAINT'
+        ? 'CONSTRAINT'
+        : this.getObjectTypeKeyword(node.objtype));
     }
 
     if (node.object) {
@@ -8332,30 +7977,6 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     switch (node.renameType) {
-    case 'OBJECT_TABLE':
-      output.push('TABLE');
-      break;
-    case 'OBJECT_VIEW':
-      output.push('VIEW');
-      break;
-    case 'OBJECT_INDEX':
-      output.push('INDEX');
-      break;
-    case 'OBJECT_SEQUENCE':
-      output.push('SEQUENCE');
-      break;
-    case 'OBJECT_FUNCTION':
-      output.push('FUNCTION');
-      break;
-    case 'OBJECT_PROCEDURE':
-      output.push('PROCEDURE');
-      break;
-    case 'OBJECT_SCHEMA':
-      output.push('SCHEMA');
-      break;
-    case 'OBJECT_DATABASE':
-      output.push('DATABASE');
-      break;
     case 'OBJECT_COLUMN':
       if (node.relationType === 'OBJECT_FOREIGN_TABLE') {
         output.push('FOREIGN TABLE');
@@ -8365,95 +7986,8 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         output.push('TABLE');
       }
       break;
-    case 'OBJECT_DOMAIN':
-      output.push('DOMAIN');
-      break;
-    case 'OBJECT_TYPE':
-      output.push('TYPE');
-      break;
-    case 'OBJECT_DOMCONSTRAINT':
-      output.push('DOMAIN');
-      break;
     case 'OBJECT_TABCONSTRAINT':
       output.push('TABLE');
-      break;
-    case 'OBJECT_AGGREGATE':
-      output.push('AGGREGATE');
-      break;
-    case 'OBJECT_COLLATION':
-      output.push('COLLATION');
-      break;
-    case 'OBJECT_CONVERSION':
-      output.push('CONVERSION');
-      break;
-    case 'OBJECT_EXTENSION':
-      output.push('EXTENSION');
-      break;
-    case 'OBJECT_FOREIGN_SERVER':
-      output.push('SERVER');
-      break;
-    case 'OBJECT_FOREIGN_TABLE':
-      output.push('FOREIGN TABLE');
-      break;
-    case 'OBJECT_LANGUAGE':
-      output.push('LANGUAGE');
-      break;
-    case 'OBJECT_MATVIEW':
-      output.push('MATERIALIZED VIEW');
-      break;
-    case 'OBJECT_OPCLASS':
-      output.push('OPERATOR CLASS');
-      break;
-    case 'OBJECT_OPERATOR':
-      output.push('OPERATOR');
-      break;
-    case 'OBJECT_OPFAMILY':
-      output.push('OPERATOR FAMILY');
-      break;
-    case 'OBJECT_POLICY':
-      output.push('POLICY');
-      if (node.subname) {
-        output.push(QuoteUtils.quoteIdentifier(node.subname));
-      }
-      break;
-    case 'OBJECT_PUBLICATION':
-      output.push('PUBLICATION');
-      break;
-    case 'OBJECT_ROLE':
-      output.push('ROLE');
-      break;
-    case 'OBJECT_RULE':
-      output.push('RULE');
-      break;
-    case 'OBJECT_SUBSCRIPTION':
-      output.push('SUBSCRIPTION');
-      break;
-    case 'OBJECT_TABLESPACE':
-      output.push('TABLESPACE');
-      break;
-    case 'OBJECT_TRIGGER':
-      output.push('TRIGGER');
-      if (node.subname) {
-        output.push(QuoteUtils.quoteIdentifier(node.subname));
-      }
-      break;
-    case 'OBJECT_TSCONFIGURATION':
-      output.push('TEXT SEARCH CONFIGURATION');
-      break;
-    case 'OBJECT_TSDICTIONARY':
-      output.push('TEXT SEARCH DICTIONARY');
-      break;
-    case 'OBJECT_TSPARSER':
-      output.push('TEXT SEARCH PARSER');
-      break;
-    case 'OBJECT_TSTEMPLATE':
-      output.push('TEXT SEARCH TEMPLATE');
-      break;
-    case 'OBJECT_FDW':
-      output.push('FOREIGN DATA WRAPPER');
-      break;
-    case 'OBJECT_EVENT_TRIGGER':
-      output.push('EVENT TRIGGER');
       break;
     case 'OBJECT_ATTRIBUTE':
       if (node.relationType === 'OBJECT_TYPE') {
@@ -8462,14 +7996,18 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         output.push('TABLE'); // fallback for other relation types
       }
       break;
-    case 'OBJECT_ROUTINE':
-      output.push('ROUTINE');
-      break;
-    case 'OBJECT_STATISTIC_EXT':
-      output.push('STATISTICS');
+    case 'OBJECT_POLICY':
+    case 'OBJECT_TRIGGER':
+      output.push(this.getObjectTypeKeyword(node.renameType));
+      if (node.subname) {
+        output.push(QuoteUtils.quoteIdentifier(node.subname));
+      }
       break;
     default:
-      throw new Error(`Unsupported RenameStmt renameType: ${node.renameType}`);
+      if (RENAME_UNSUPPORTED_OBJECT_TYPES.includes(node.renameType)) {
+        throw new Error(`Unsupported RenameStmt renameType: ${node.renameType}`);
+      }
+      output.push(this.getObjectTypeKeyword(node.renameType));
     }
 
     if (node.missing_ok) {
@@ -8617,60 +8155,19 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     output.push('ON');
 
     // Handle object type specification only for ALTER DEFAULT PRIVILEGES context
-    if (node.objtype && node.targtype === 'ACL_TARGET_DEFAULTS') {
-      switch (node.objtype) {
-      case 'OBJECT_TABLE':
-        output.push('TABLES');
-        break;
-      case 'OBJECT_SEQUENCE':
-        output.push('SEQUENCES');
-        break;
-      case 'OBJECT_FUNCTION':
-        output.push('FUNCTIONS');
-        break;
-      case 'OBJECT_PROCEDURE':
-        output.push('PROCEDURES');
-        break;
-      case 'OBJECT_ROUTINE':
-        output.push('ROUTINES');
-        break;
-      case 'OBJECT_TYPE':
-        output.push('TYPES');
-        break;
-      case 'OBJECT_SCHEMA':
-        output.push('SCHEMAS');
-        break;
-      default:
-        break;
-      }
+    const pluralKeyword = Object.prototype.hasOwnProperty.call(GRANT_PLURAL_KEYWORDS, node.objtype ?? '')
+      ? GRANT_PLURAL_KEYWORDS[node.objtype]
+      : undefined;
+    if (pluralKeyword && node.targtype === 'ACL_TARGET_DEFAULTS') {
+      output.push(pluralKeyword);
     }
 
     switch (node.targtype) {
     case 'ACL_TARGET_OBJECT':
-      if (node.objtype === 'OBJECT_SCHEMA') {
-        output.push('SCHEMA');
-      } else if (node.objtype === 'OBJECT_LANGUAGE') {
-        output.push('LANGUAGE');
-      } else if (node.objtype === 'OBJECT_SEQUENCE') {
-        output.push('SEQUENCE');
-      } else if (node.objtype === 'OBJECT_FUNCTION') {
-        output.push('FUNCTION');
-      } else if (node.objtype === 'OBJECT_PROCEDURE') {
-        output.push('PROCEDURE');
-      } else if (node.objtype === 'OBJECT_TYPE') {
-        output.push('TYPE');
-      } else if (node.objtype === 'OBJECT_DOMAIN') {
-        output.push('DOMAIN');
-      } else if (node.objtype === 'OBJECT_LARGEOBJECT') {
-        output.push('LARGE OBJECT');
-      } else if (node.objtype === 'OBJECT_FDW') {
-        output.push('FOREIGN', 'DATA', 'WRAPPER');
-      } else if (node.objtype === 'OBJECT_FOREIGN_SERVER') {
-        output.push('FOREIGN', 'SERVER');
-      } else if (node.objtype === 'OBJECT_DATABASE') {
-        output.push('DATABASE');
-      } else if (node.objtype === 'OBJECT_PARAMETER_ACL') {
-        output.push('PARAMETER');
+      if (node.objtype === 'OBJECT_FOREIGN_SERVER') {
+        output.push('FOREIGN SERVER');
+      } else if (GRANT_NAMED_OBJECT_TYPES.includes(node.objtype)) {
+        output.push(this.getObjectTypeKeyword(node.objtype));
       }
       if (node.objects && node.objects.length > 0) {
         const qualifiedKinds = ['OBJECT_TYPE', 'OBJECT_DOMAIN'];
@@ -8689,30 +8186,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
       break;
     case 'ACL_TARGET_ALL_IN_SCHEMA':
-      // Handle different object types for ALL ... IN SCHEMA syntax
-      switch (node.objtype) {
-      case 'OBJECT_TABLE':
-        output.push('ALL TABLES IN SCHEMA');
-        break;
-      case 'OBJECT_SEQUENCE':
-        output.push('ALL SEQUENCES IN SCHEMA');
-        break;
-      case 'OBJECT_FUNCTION':
-        output.push('ALL FUNCTIONS IN SCHEMA');
-        break;
-      case 'OBJECT_PROCEDURE':
-        output.push('ALL PROCEDURES IN SCHEMA');
-        break;
-      case 'OBJECT_ROUTINE':
-        output.push('ALL ROUTINES IN SCHEMA');
-        break;
-      case 'OBJECT_TYPE':
-        output.push('ALL TYPES IN SCHEMA');
-        break;
-      default:
-        output.push('ALL TABLES IN SCHEMA'); // Default fallback
-        break;
-      }
+      output.push(node.objtype === 'OBJECT_SCHEMA' || !pluralKeyword
+        ? 'ALL TABLES IN SCHEMA'
+        : `ALL ${pluralKeyword} IN SCHEMA`);
       if (node.objects && node.objects.length > 0) {
         const schemas = ListUtils.unwrapList(node.objects)
           .map(schema => this.visit(schema, context))
@@ -8833,28 +8309,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     output.push('ON');
 
     if (node.objtype) {
-      switch (node.objtype) {
-      case 'OBJECT_TABLE':
-        output.push('TABLE');
-        break;
-      case 'OBJECT_COLUMN':
-        output.push('COLUMN');
-        break;
-      case 'OBJECT_FUNCTION':
-        output.push('FUNCTION');
-        break;
-      case 'OBJECT_SCHEMA':
-        output.push('SCHEMA');
-        break;
-      case 'OBJECT_DATABASE':
-        output.push('DATABASE');
-        break;
-      case 'OBJECT_ROLE':
-        output.push('ROLE');
-        break;
-      default:
-        output.push(this.getObjectTypeKeyword(node.objtype));
-      }
+      output.push(this.getObjectTypeKeyword(node.objtype));
     }
 
     if (node.object) {
@@ -10112,94 +9567,13 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       break;
 
     case 'OBJECT_TSDICTIONARY':
-      output.push('CREATE TEXT SEARCH DICTIONARY');
-
-      if (node.defnames && node.defnames.length > 0) {
-        output.push(ListUtils.unwrapList(node.defnames).map(name => this.visit(name, context)).join('.'));
-      }
-
-      if (node.definition && node.definition.length > 0) {
-        output.push('(');
-        const definitions = ListUtils.unwrapList(node.definition).map(def => {
-          if (def.DefElem) {
-            const defElem = def.DefElem;
-            const defName = defElem.defname;
-            const defValue = defElem.arg;
-
-            if (defName && defValue) {
-              return `${QuoteUtils.quoteIdentifier(defName)} = ${this.visit(defValue, context)}`;
-            }
-          }
-          return this.visit(def, context);
-        });
-        output.push(definitions.join(', '));
-        output.push(')');
-      }
-      break;
-
     case 'OBJECT_TSCONFIGURATION':
-      output.push('CREATE TEXT SEARCH CONFIGURATION');
+    case 'OBJECT_TSPARSER':
+    case 'OBJECT_TSTEMPLATE':
+      output.push('CREATE', this.getObjectTypeKeyword(node.kind));
 
       if (node.defnames && node.defnames.length > 0) {
         output.push(ListUtils.unwrapList(node.defnames).map(name => this.visit(name, context)).join('.'));
-      }
-
-      if (node.definition && node.definition.length > 0) {
-        output.push('(');
-        const definitions = ListUtils.unwrapList(node.definition).map(def => {
-          if (def.DefElem) {
-            const defElem = def.DefElem;
-            const defName = defElem.defname;
-            const defValue = defElem.arg;
-
-            if (defName && defValue) {
-              return `${QuoteUtils.quoteIdentifier(defName)} = ${this.visit(defValue, context)}`;
-            }
-          }
-          return this.visit(def, context);
-        });
-        output.push(definitions.join(', '));
-        output.push(')');
-      }
-      break;
-
-    case 'OBJECT_TSPARSER':
-      output.push('CREATE TEXT SEARCH PARSER');
-
-      if (node.defnames && node.defnames.length > 0) {
-        const names = ListUtils.unwrapList(node.defnames)
-          .map(name => this.visit(name, context))
-          .join('.');
-        output.push(names);
-      }
-
-      if (node.definition && node.definition.length > 0) {
-        output.push('(');
-        const definitions = ListUtils.unwrapList(node.definition).map(def => {
-          if (def.DefElem) {
-            const defElem = def.DefElem;
-            const defName = defElem.defname;
-            const defValue = defElem.arg;
-
-            if (defName && defValue) {
-              return `${QuoteUtils.quoteIdentifier(defName)} = ${this.visit(defValue, context)}`;
-            }
-          }
-          return this.visit(def, context);
-        });
-        output.push(definitions.join(', '));
-        output.push(')');
-      }
-      break;
-
-    case 'OBJECT_TSTEMPLATE':
-      output.push('CREATE TEXT SEARCH TEMPLATE');
-
-      if (node.defnames && node.defnames.length > 0) {
-        const names = ListUtils.unwrapList(node.defnames)
-          .map(name => this.visit(name, context))
-          .join('.');
-        output.push(names);
       }
 
       if (node.definition && node.definition.length > 0) {
