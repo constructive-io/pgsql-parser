@@ -14,14 +14,4 @@ export class ListUtils {
     
     return [obj];
   }
-
-  static formatList(items: any[], separator: string = ', ', prefix: string = '', formatter: (item: any) => string): string {
-    if (!items || items.length === 0) {
-      return '';
-    }
-
-    return items
-      .map(item => `${prefix}${formatter(item)}`)
-      .join(separator);
-  }
 }

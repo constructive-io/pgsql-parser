@@ -3,6 +3,7 @@ import { Node } from '@pgsql/types';
 import * as t from '@pgsql/types';
 
 import { ListUtils } from './utils/list-utils';
+import { nameOf, namesOf, stringValue } from './utils/node-utils';
 import {
   DROP_UNSUPPORTED_OBJECT_TYPES,
   GRANT_NAMED_OBJECT_TYPES,
@@ -270,6 +271,34 @@ function formatNumeric(fval: unknown): string {
   return value;
 }
 
+// A_Const value fields: how each prints, and what an empty value means (protobuf drops zero values)
+const constFields: [string, (value: unknown) => string, string][] = [
+  ['ival', formatInteger, '0'],
+  ['fval', formatNumeric, '0.0'],
+  ['sval', value => QuoteUtils.formatEString(String(value)), "''"],
+  ['boolval', value => (value ? 'true' : 'false'), 'false'],
+  ['bsval', value => formatBitString(String(value)), "''"],
+];
+
+const wrappedConstFields: [string, string, (value: unknown) => string][] = [
+  ['Integer', 'ival', formatInteger],
+  ['Float', 'fval', formatNumeric],
+  ['String', 'sval', value => QuoteUtils.escape(String(value))],
+  ['Boolean', 'boolval', value => (value ? 'true' : 'false')],
+  ['BitString', 'bsval', value => formatBitString(String(value))],
+];
+
+// Object types whose two-part name in ALTER ... SET SCHEMA is schema.name
+const SCHEMA_QUALIFIED_OBJECT_TYPES: (t.ObjectType | undefined)[] = [
+  'OBJECT_DOMAIN',
+  'OBJECT_TYPE',
+  'OBJECT_CONVERSION',
+  'OBJECT_TSPARSER',
+  'OBJECT_TSCONFIGURATION',
+  'OBJECT_TSTEMPLATE',
+  'OBJECT_TSDICTIONARY',
+];
+
 export class Deparser implements DeparserVisitor, NodeVisitors {
   private tree: Node[];
   private options: DeparserOptions;
@@ -312,9 +341,13 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return new Deparser(query, opts).deparseQuery();
   }
 
-  deparseQuery(): string {
+  private createContext(): DeparserContext {
     const formatter = new SqlFormatter(this.options.newline, this.options.tab, this.options.pretty);
-    const context = new DeparserContext({ formatter, prettyMode: this.options.pretty });
+    return new DeparserContext({ formatter, prettyMode: this.options.pretty });
+  }
+
+  deparseQuery(): string {
+    const context = this.createContext();
     return this.tree
       .map(node => {
         // All nodes should go through the standard deparse method
@@ -361,8 +394,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
     
     if (!context) {
-      const formatter = new SqlFormatter(this.options.newline, this.options.tab, this.options.pretty);
-      context = new DeparserContext({ formatter, prettyMode: this.options.pretty });
+      context = this.createContext();
     }
 
     if (typeof node === 'number' || node instanceof Number) {
@@ -379,8 +411,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
   visit(node: Node, context?: DeparserContext): string {
     if (!context) {
-      const formatter = new SqlFormatter(this.options.newline, this.options.tab, this.options.pretty);
-      context = new DeparserContext({ formatter, prettyMode: this.options.pretty });
+      context = this.createContext();
     }
     
     const keys = Object.keys(node);
@@ -1333,7 +1364,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       if (node.indirection && node.indirection.length > 0) {
         const indirectionStrs = ListUtils.unwrapList(node.indirection).map(item => {
           if (item.String) {
-            return `.${QuoteUtils.quoteIdentifierAfterDot(item.String.sval || item.String.str)}`;
+            return `.${QuoteUtils.quoteIdentifierAfterDot(nameOf(item))}`;
           }
           return this.visit(item, context);
         });
@@ -1351,7 +1382,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       if (node.indirection && node.indirection.length > 0) {
         const indirectionStrs = ListUtils.unwrapList(node.indirection).map(item => {
           if (item.String) {
-            return `.${QuoteUtils.quoteIdentifierAfterDot(item.String.sval || item.String.str)}`;
+            return `.${QuoteUtils.quoteIdentifierAfterDot(nameOf(item))}`;
           }
           return this.visit(item, context);
         });
@@ -1483,8 +1514,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   FuncCall(node: t.FuncCall, context: DeparserContext): string {
     const funcname = ListUtils.unwrapList(node.funcname);
     const args = ListUtils.unwrapList(node.args);
-    const funcnameParts = funcname.map((n: any) => n.String?.sval || n.String?.str || '').filter((s: string) => s);
-    const name = QuoteUtils.quoteDottedName(funcnameParts);
+    const name = QuoteUtils.quoteDottedName(namesOf(funcname));
 
     // Handle special SQL syntax functions like XMLEXISTS and EXTRACT
     if (node.funcformat === 'COERCE_SQL_SYNTAX' && name === 'pg_catalog.xmlexists' && args.length >= 2) {
@@ -1724,137 +1754,58 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   }
 
   A_Const(node: t.A_Const, context: DeparserContext): string {
-    const nodeAny = node as any;
+    const fields: Record<string, unknown> = { ...node };
+    for (const [field, format, empty] of constFields) {
+      const value = fields[field];
+      if (value === undefined) {
+        continue;
+      }
+      if (value === null) {
+        return 'NULL';
+      }
+      if (typeof value !== 'object') {
+        return format(value);
+      }
+      // { sval: { sval } } or { sval: { String: { sval } } }
+      const nested = value as Record<string, Record<string, unknown> | undefined>;
+      const inner = nested[field] ?? nested.String?.[field];
+      if (inner !== undefined) {
+        return format(inner);
+      }
+      if (Object.keys(value).length === 0) {
+        return empty;
+      }
+      break;
+    }
 
-    if (nodeAny.ival !== undefined) {
-      if (typeof nodeAny.ival === 'object' && nodeAny.ival !== null) {
-        if (nodeAny.ival.ival !== undefined) {
-          return formatInteger(nodeAny.ival.ival);
-        } else if (Object.keys(nodeAny.ival).length === 0) {
-          return '0';
-        } else {
-          return formatInteger(nodeAny.ival);
-        }
-      } else if (nodeAny.ival === null) {
-        return 'NULL';
-      } else {
-        return formatInteger(nodeAny.ival);
+    // Hand-built nodes in the older wrapped shape: { val: { Integer: { ival } } } or { Integer: { ival } }
+    const wrapped: Record<string, unknown> = { ...fields, ...(fields.val as object) };
+    for (const [tag, field, format] of wrappedConstFields) {
+      const value = wrapped[tag];
+      if (value === undefined) {
+        continue;
       }
-    } else if (nodeAny.fval !== undefined) {
-      if (typeof nodeAny.fval === 'object' && nodeAny.fval !== null) {
-        if (nodeAny.fval.fval !== undefined) {
-          return formatNumeric(nodeAny.fval.fval);
-        } else if (Object.keys(nodeAny.fval).length === 0) {
-          return '0.0';
-        } else {
-          return formatNumeric(nodeAny.fval);
-        }
-      } else if (nodeAny.fval === null) {
-        return 'NULL';
-      } else {
-        return formatNumeric(nodeAny.fval);
+      const inner = value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[field] : undefined;
+      if (inner !== undefined) {
+        return format(inner);
       }
-    } else if (nodeAny.sval !== undefined) {
-      if (typeof nodeAny.sval === 'object' && nodeAny.sval !== null) {
-        if (nodeAny.sval.sval !== undefined) {
-          return QuoteUtils.formatEString(nodeAny.sval.sval);
-        } else if (nodeAny.sval.String && nodeAny.sval.String.sval !== undefined) {
-          return QuoteUtils.formatEString(nodeAny.sval.String.sval);
-        } else if (Object.keys(nodeAny.sval).length === 0) {
-          return "''";
-        } else {
-          return QuoteUtils.formatEString(nodeAny.sval.toString());
-        }
-      } else if (nodeAny.sval === null) {
-        return 'NULL';
-      } else {
-        return QuoteUtils.formatEString(nodeAny.sval);
-      }
-    } else if (nodeAny.boolval !== undefined) {
-      if (typeof nodeAny.boolval === 'object' && nodeAny.boolval !== null) {
-        if (nodeAny.boolval.boolval !== undefined) {
-          return nodeAny.boolval.boolval ? 'true' : 'false';
-        } else if (Object.keys(nodeAny.boolval).length === 0) {
-          return 'false';
-        } else {
-          return nodeAny.boolval ? 'true' : 'false';
-        }
-      } else if (nodeAny.boolval === null) {
-        return 'NULL';
-      } else {
-        return nodeAny.boolval ? 'true' : 'false';
-      }
-    } else if (nodeAny.bsval !== undefined) {
-      if (typeof nodeAny.bsval === 'object' && nodeAny.bsval !== null) {
-        if (nodeAny.bsval.bsval !== undefined) {
-          return formatBitString(nodeAny.bsval.bsval);
-        } else if (Object.keys(nodeAny.bsval).length === 0) {
-          return "''";
-        } else {
-          return nodeAny.bsval.toString();
-        }
-      } else if (nodeAny.bsval === null) {
-        return 'NULL';
-      } else {
-        return formatBitString(nodeAny.bsval);
+      if (fields[tag] !== undefined && tag !== 'BitString') {
+        return format(value);
       }
     }
 
-    if (nodeAny.val) {
-      if (nodeAny.val.Integer?.ival !== undefined) {
-        return formatInteger(nodeAny.val.Integer.ival);
-      } else if (nodeAny.val.Float?.fval !== undefined) {
-        return formatNumeric(nodeAny.val.Float.fval);
-      } else if (nodeAny.val.String?.sval !== undefined) {
-        return QuoteUtils.escape(nodeAny.val.String.sval);
-      } else if (nodeAny.val.Boolean?.boolval !== undefined) {
-        return nodeAny.val.Boolean.boolval ? 'true' : 'false';
-      } else if (nodeAny.val.BitString?.bsval !== undefined) {
-        return formatBitString(nodeAny.val.BitString.bsval);
-      }
-    }
-
-    if (nodeAny.isnull === true) {
+    if (node.isnull === true || Object.keys(node).length === 0) {
       return 'NULL';
     }
 
-    if (typeof nodeAny === 'object' && nodeAny !== null) {
-      if (nodeAny.Boolean !== undefined) {
-        return nodeAny.Boolean ? 'true' : 'false';
-      }
-      if (nodeAny.Integer !== undefined) {
-        if (typeof nodeAny.Integer === 'object' && nodeAny.Integer.ival !== undefined) {
-          return formatInteger(nodeAny.Integer.ival);
-        }
-        return formatInteger(nodeAny.Integer);
-      }
-      if (nodeAny.Float !== undefined) {
-        if (typeof nodeAny.Float === 'object' && nodeAny.Float.fval !== undefined) {
-          return formatNumeric(nodeAny.Float.fval);
-        }
-        return formatNumeric(nodeAny.Float);
-      }
-      if (nodeAny.String !== undefined) {
-        if (typeof nodeAny.String === 'object' && nodeAny.String.sval !== undefined) {
-          return QuoteUtils.escape(nodeAny.String.sval);
-        }
-        return QuoteUtils.escape(nodeAny.String);
-      }
-
-      if (Object.keys(nodeAny).length === 0) {
-        return 'NULL';
-      }
-
-    }
-
-    throw new Error(`A_Const: unsupported constant: ${JSON.stringify(nodeAny)}`);
+    throw new Error(`A_Const: unsupported constant: ${JSON.stringify(node)}`);
   }
 
   ColumnRef(node: t.ColumnRef, context: DeparserContext): string {
     const fields = ListUtils.unwrapList(node.fields);
     return fields.map(field => {
       if (field.String) {
-        return QuoteUtils.quoteIdentifier(field.String.sval || field.String.str);
+        return QuoteUtils.quoteIdentifier(nameOf(field));
       } else if (field.A_Star) {
         return '*';
       }
@@ -1874,12 +1825,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       output.push('SETOF');
     }
 
-    const names = node.names.map((name: any) => {
-      if (name.String) {
-        return name.String.sval || name.String.str;
-      }
-      return '';
-    }).filter(Boolean);
+    const names = namesOf(node.names);
 
     if (names.length === 0) {
       return '';
@@ -1887,10 +1833,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     let args: string | null = null;
     if (node.typmods) {
-      const isInterval = names.some((name: any) => {
-        const nameStr = typeof name === 'string' ? name : (name.String?.sval || name.String?.str);
-        return nameStr === 'interval';
-      });
+      const isInterval = names.includes('interval');
 
       if (isInterval) {
         args = this.formatIntervalTypeMods(node.typmods, context);
@@ -2030,10 +1973,10 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     if (node.colnames) {
       const colnames = ListUtils.unwrapList(node.colnames);
-      const quotedColnames = colnames.map(col => this.quoteIfNeeded(col.String.sval || ''));
-      output.push('AS', this.quoteIfNeeded(name) + context.parens(quotedColnames.join(', ')));
+      const quotedColnames = colnames.map(col => QuoteUtils.quoteIdentifier(col.String.sval || ''));
+      output.push('AS', QuoteUtils.quoteIdentifier(name) + context.parens(quotedColnames.join(', ')));
     } else {
-      output.push('AS', this.quoteIfNeeded(name));
+      output.push('AS', QuoteUtils.quoteIdentifier(name));
     }
 
     return output.join(' ');
@@ -2282,7 +2225,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     for (const subnode of indirection) {
       if (subnode.String || subnode.A_Star) {
-        const value = subnode.A_Star ? '*' : QuoteUtils.quoteIdentifier(subnode.String.sval || subnode.String.str);
+        const value = subnode.A_Star ? '*' : QuoteUtils.quoteIdentifier(nameOf(subnode));
         output.push(`.${value}`);
       } else {
         output.push(this.visit(subnode, context));
@@ -2443,10 +2386,6 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     return output.join(' ');
-  }
-
-  private quoteIfNeeded(value: string): string {
-    return QuoteUtils.quoteIdentifier(value);
   }
 
   private preserveOperatorDefElemCase(defName: string): string {
@@ -2959,10 +2898,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         let deleteClause = `ON DELETE ${deleteAction}`;
         if ((node.fk_del_action === 'n' || node.fk_del_action === 'd') && node.fk_del_set_cols && node.fk_del_set_cols.length > 0) {
           const setColumns = ListUtils.unwrapList(node.fk_del_set_cols)
-            .map(column => {
-              const stringNode = (column as { String: { sval?: string; str?: string } }).String;
-              return QuoteUtils.quoteIdentifier(stringNode.sval || stringNode.str || '');
-            })
+            .map(column => QuoteUtils.quoteIdentifier(nameOf(column)))
             .join(', ');
           deleteClause += ` (${setColumns})`;
         }
@@ -3235,13 +3171,8 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     if (data.ival !== undefined) {
       return (typeof data.ival === 'object' ? data.ival.ival : data.ival) === 1;
     }
-    const value = this.stringValue(arg);
+    const value = stringValue(arg);
     return typeof value === 'string' && (value.toLowerCase() === 'on' || value.toLowerCase() === 'true');
-  }
-
-  private stringValue(node: Node): unknown {
-    const value = node && this.getNodeData(node)?.sval;
-    return value && typeof value === 'object' ? value.sval : value;
   }
 
   // b_expr (used by DEFAULT) excludes IN/LIKE/BETWEEN and boolean operators.
@@ -4171,7 +4102,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
           if (defElem.defname === 'transaction_read_only') {
             return this.transactionFlag(defElem.arg) ? 'READ ONLY' : 'READ WRITE';
           } else if (defElem.defname === 'transaction_isolation') {
-            return `ISOLATION LEVEL ${keywordValue(this.stringValue(defElem.arg), isolationLevels, 'isolation level')}`;
+            return `ISOLATION LEVEL ${keywordValue(stringValue(defElem.arg), isolationLevels, 'isolation level')}`;
           } else if (defElem.defname === 'transaction_deferrable') {
             return this.transactionFlag(defElem.arg) ? 'DEFERRABLE' : 'NOT DEFERRABLE';
           }
@@ -4196,13 +4127,13 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     case 'VAR_SET_VALUE':
       const localPrefix = node.is_local ? 'LOCAL ' : '';
       if (node.jumble_args && node.name === 'xmloption') {
-        const xmlOption = keywordValue(this.stringValue(ListUtils.unwrapList(node.args)[0]), ['DOCUMENT', 'CONTENT'], 'XML option');
+        const xmlOption = keywordValue(stringValue(ListUtils.unwrapList(node.args)[0]), ['DOCUMENT', 'CONTENT'], 'XML option');
         return `SET ${localPrefix}XML OPTION ${xmlOption}`;
       }
       const args = node.args ? ListUtils.unwrapList(node.args).map(arg => {
         const nodeData = this.getNodeData(arg);
         if (nodeData.sval !== undefined) {
-          const svalValue = typeof nodeData.sval === 'object' ? nodeData.sval.sval : nodeData.sval;
+          const svalValue = stringValue(arg) as string;
           if (!/^[a-z_][a-z0-9_]*$/.test(svalValue) || svalValue.includes(' ') || svalValue.includes('-') || /[A-Z]/.test(svalValue) || /^\d/.test(svalValue) || svalValue.includes('.') || svalValue.includes('$') || svalValue.toLowerCase() === 'all' || /^[+-]\d/.test(svalValue)) {
             return QuoteUtils.escape(svalValue);
           }
@@ -4240,7 +4171,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
             if (arg.DefElem) {
               const defElem = arg.DefElem;
               if (defElem.defname === 'transaction_isolation') {
-                const level = keywordValue(this.stringValue(defElem.arg), isolationLevels, 'isolation level');
+                const level = keywordValue(stringValue(defElem.arg), isolationLevels, 'isolation level');
                 transactionOptions.push(`ISOLATION LEVEL ${level}`);
               } else if (defElem.defname === 'transaction_read_only') {
                 transactionOptions.push(this.transactionFlag(defElem.arg) ? 'READ ONLY' : 'READ WRITE');
@@ -4344,7 +4275,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
   RoleSpec(node: t.RoleSpec, context: DeparserContext): string {
     if (node.rolename) {
-      return this.quoteIfNeeded(node.rolename);
+      return QuoteUtils.quoteIdentifier(node.rolename);
     }
 
     switch (node.roletype) {
@@ -4378,153 +4309,12 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       output.push('IF EXISTS');
     }
 
-    if (node.objects && node.objects.length > 0) {
-      if (node.removeType === 'OBJECT_POLICY') {
-        const objList = node.objects[0];
-        if (objList && (objList as any).List && (objList as any).List.items) {
-          const items = (objList as any).List.items.map((item: any) => {
-            if (item.String && item.String.sval) {
-              return QuoteUtils.quoteIdentifier(item.String.sval);
-            }
-            return this.visit(item, context);
-          });
-
-          if (items.length === 3) {
-            const [schemaName, tableName, policyName] = items;
-            output.push(`${policyName} ON ${schemaName}.${tableName}`);
-          } else if (items.length === 2) {
-            const [tableName, policyName] = items;
-            output.push(`${policyName} ON ${tableName}`);
-          } else {
-            // Fallback for unexpected structure
-            output.push(items.join(', '));
-          }
-        }
-      } else if (node.removeType === 'OBJECT_CAST') {
-        const objects = node.objects.map((objList: any) => {
-          if (objList && objList.List && objList.List.items) {
-            const items = objList.List.items.map((item: any) => {
-              return this.visit(item, context);
-            }).filter((name: string) => name && name.trim());
-
-            if (items.length === 2) {
-              const [sourceType, targetType] = items;
-              return `(${sourceType} AS ${targetType})`;
-            }
-            return items.join('.');
-          }
-
-          const objName = this.visit(objList, context);
-          return objName;
-        }).filter((name: string) => name && name.trim()).join(', ');
-        if (objects) {
-          output.push(objects);
-        }
-      } else if (node.removeType === 'OBJECT_TRIGGER' || node.removeType === 'OBJECT_RULE') {
-        const objects = node.objects.map((objList: any) => {
-          if (objList && objList.List && objList.List.items) {
-            const items = objList.List.items.map((item: any) => {
-              if (item.String && item.String.sval) {
-                return QuoteUtils.quoteIdentifier(item.String.sval);
-              }
-              return this.visit(item, context);
-            }).filter((name: string) => name && name.trim());
-
-            if (items.length === 2) {
-              const [tableName, triggerName] = items;
-              return `${triggerName} ON ${tableName}`;
-            } else if (items.length === 3) {
-              const [schemaName, tableName, triggerName] = items;
-              return `${triggerName} ON ${schemaName}.${tableName}`;
-            }
-            return items.join('.');
-          }
-
-          const objName = this.visit(objList, context);
-          return objName;
-        }).filter((name: string) => name && name.trim()).join(', ');
-        if (objects) {
-          output.push(objects);
-        }
-      } else if (node.removeType === 'OBJECT_OPFAMILY' || node.removeType === 'OBJECT_OPCLASS') {
-        // Handle operator family and operator class objects specially to format name USING access_method correctly
-        const objects = node.objects.map((objList: any) => {
-          if (objList && objList.List && objList.List.items) {
-            const items = objList.List.items.map((item: any) => {
-              if (item.String && item.String.sval) {
-                return item.String.sval;
-              }
-              return this.visit(item, context);
-            }).filter((name: string) => name && name.trim());
-
-            if (items.length === 2) {
-              const accessMethod = items[0];
-              const objectName = items[1];
-              return `${QuoteUtils.quoteIdentifier(objectName)} USING ${QuoteUtils.quoteIdentifier(accessMethod)}`;
-            } else if (items.length === 3) {
-              const accessMethod = items[0];
-              const schemaName = items[1];
-              const objectName = items[2];
-              return `${QuoteUtils.quoteQualifiedIdentifier(schemaName, objectName)} USING ${QuoteUtils.quoteIdentifier(accessMethod)}`;
-            }
-            return items.join('.');
-          }
-
-          const objName = this.visit(objList, context);
-          return objName;
-        }).filter((name: string) => name && name.trim()).join(', ');
-        if (objects) {
-          output.push(objects);
-        }
-      } else if (node.removeType === 'OBJECT_TRANSFORM') {
-        // Handle TRANSFORM objects specially to format FOR type_name LANGUAGE language_name correctly
-        const objects = node.objects.map((objList: any) => {
-          if (objList && objList.List && objList.List.items) {
-            const items = objList.List.items.map((item: any) => {
-              if (item.String && item.String.sval) {
-                return QuoteUtils.quoteIdentifier(item.String.sval);
-              }
-              return this.visit(item, context);
-            }).filter((name: string) => name && name.trim());
-
-            if (items.length === 2) {
-              const [typeName, languageName] = items;
-              return `FOR ${typeName} LANGUAGE ${languageName}`;
-            }
-            return items.join('.');
-          }
-
-          const objName = this.visit(objList, context);
-          return objName;
-        }).filter((name: string) => name && name.trim()).join(', ');
-        if (objects) {
-          output.push(objects);
-        }
-      } else {
-        const objects = node.objects.map((objList: any) => {
-          if (Array.isArray(objList)) {
-            const objName = objList.map(obj => this.visit(obj, context)).filter(name => name && name.trim()).join('.');
-            return objName;
-          }
-
-          if (objList && objList.List && objList.List.items) {
-            const items = objList.List.items.map((item: any) => {
-              if (item.String && item.String.sval) {
-                return QuoteUtils.quoteIdentifier(item.String.sval);
-              }
-              return this.visit(item, context);
-            }).filter((name: string) => name && name.trim());
-            return items.join('.');
-          }
-
-          const objContext = context.spawn('DropStmt', { objtype: node.removeType });
-          const objName = this.visit(objList, objContext);
-          return objName;
-        }).filter((name: string) => name && name.trim()).join(', ');
-        if (objects) {
-          output.push(objects);
-        }
-      }
+    const objects = ListUtils.unwrapList(node.objects)
+      .map(object => this.dropObjectName(node.removeType, object, context))
+      .filter(name => name && name.trim())
+      .join(', ');
+    if (objects) {
+      output.push(objects);
     }
 
     if (node.behavior === 'DROP_CASCADE') {
@@ -4533,6 +4323,44 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     // Only add RESTRICT if it was explicitly specified in the original SQL
 
     return output.join(' ');
+  }
+
+  private dropObjectName(removeType: t.ObjectType | undefined, object: Node | Node[], context: DeparserContext): string {
+    if (Array.isArray(object)) {
+      return object.map(part => this.visit(part, context)).filter(name => name && name.trim()).join('.');
+    }
+    if (!('List' in object)) {
+      return this.visit(object, context.spawn('DropStmt', { objtype: removeType }));
+    }
+    if (removeType === 'OBJECT_OPFAMILY' || removeType === 'OBJECT_OPCLASS') {
+      return this.accessMethodObjectName(object, context);
+    }
+
+    const parts = ListUtils.unwrapList(object)
+      .map(item => nameOf(item) ? QuoteUtils.quoteIdentifier(nameOf(item)) : this.visit(item, context))
+      .filter(name => name && name.trim());
+
+    switch (removeType) {
+    case 'OBJECT_POLICY':
+    case 'OBJECT_TRIGGER':
+    case 'OBJECT_RULE':
+      if (parts.length === 2 || parts.length === 3) {
+        const name = parts.pop();
+        return `${name} ON ${parts.join('.')}`;
+      }
+      break;
+    case 'OBJECT_CAST':
+      if (parts.length === 2) {
+        return `(${parts[0]} AS ${parts[1]})`;
+      }
+      break;
+    case 'OBJECT_TRANSFORM':
+      if (parts.length === 2) {
+        return `FOR ${parts[0]} LANGUAGE ${parts[1]}`;
+      }
+      break;
+    }
+    return parts.join('.');
   }
 
   TruncateStmt(node: t.TruncateStmt, context: DeparserContext): string {
@@ -5456,7 +5284,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       return `SUPPORT ${QuoteUtils.quoteDottedName(parts)}`;
     }
     if (node.defname === 'volatility') {
-      return keywordValue(this.stringValue(node.arg), ['IMMUTABLE', 'STABLE', 'VOLATILE'], 'function volatility');
+      return keywordValue(stringValue(node.arg), ['IMMUTABLE', 'STABLE', 'VOLATILE'], 'function volatility');
     }
     if (node.defname === 'strict') {
       return argValue === 'true' ? 'STRICT' : 'CALLED ON NULL INPUT';
@@ -5497,8 +5325,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     if (node.funcname && node.funcname.length > 0) {
-      const funcnameParts = node.funcname.map((name: any) => name.String?.sval || name.String?.str || '').filter((s: string) => s);
-      const funcName = QuoteUtils.quoteDottedName(funcnameParts);
+      const funcName = QuoteUtils.quoteDottedName(namesOf(node.funcname));
 
       if (node.parameters && node.parameters.length > 0) {
         const params = node.parameters
@@ -6013,7 +5840,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     if (node.extname) {
-      output.push(this.quoteIfNeeded(node.extname));
+      output.push(QuoteUtils.quoteIdentifier(node.extname));
     }
 
     if (node.options && node.options.length > 0) {
@@ -6031,7 +5858,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     const output: string[] = ['ALTER', 'EXTENSION'];
 
     if (node.extname) {
-      output.push(this.quoteIfNeeded(node.extname));
+      output.push(QuoteUtils.quoteIdentifier(node.extname));
     }
 
     output.push('UPDATE');
@@ -6051,7 +5878,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     const output: string[] = ['ALTER', 'EXTENSION'];
 
     if (node.extname) {
-      output.push(this.quoteIfNeeded(node.extname));
+      output.push(QuoteUtils.quoteIdentifier(node.extname));
     }
 
     // Handle action: 1 = ADD, -1 = DROP
@@ -6419,6 +6246,15 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     default:
       throw new Error(`Unsupported DiscardStmt target: ${node.target}`);
     }
+  }
+
+  // Operator classes and families are named [access_method, ...name] and print as "name USING access_method"
+  private accessMethodObjectName(object: Node, context: DeparserContext): string {
+    const [accessMethod, ...name] = 'List' in object ? ListUtils.unwrapList(object).map(nameOf) : [];
+    if (name.length < 1 || name.length > 2) {
+      return this.visit(object, context);
+    }
+    return `${QuoteUtils.quoteDottedName(name)} USING ${QuoteUtils.quoteIdentifier(accessMethod)}`;
   }
 
   private qualifiedOperatorName(objname: t.Node[]): string {
@@ -6800,7 +6636,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
   StatsElem(node: t.StatsElem, context: DeparserContext): string {
     if (node.name) {
-      return this.quoteIfNeeded(node.name);
+      return QuoteUtils.quoteIdentifier(node.name);
     } else if (node.expr) {
       return `(${this.visit(node.expr, context)})`;
     }
@@ -7885,28 +7721,21 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       output.push(this.RangeVar(node.relation, rangeVarContext));
     } else if (node.object) {
       // Handle operator family and operator class objects specially to format name USING access_method correctly
-      if ((node.renameType === 'OBJECT_OPFAMILY' || node.renameType === 'OBJECT_OPCLASS') && (node.object as any).List) {
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const accessMethod = items[0].String?.sval || '';
-          const objectName = items[1].String?.sval || '';
-          output.push(`${QuoteUtils.quoteIdentifier(objectName)} USING ${QuoteUtils.quoteIdentifier(accessMethod)}`);
-        } else {
-          output.push(this.visit(node.object, context));
-        }
+      if (node.renameType === 'OBJECT_OPFAMILY' || node.renameType === 'OBJECT_OPCLASS') {
+        output.push(this.accessMethodObjectName(node.object, context));
       } else if ((node.renameType === 'OBJECT_TYPE' || node.renameType === 'OBJECT_DOMAIN' || node.renameType === 'OBJECT_STATISTIC_EXT') && (node.object as any).List) {
         // Qualified type names - join List parts with dots
         const items = ListUtils.unwrapList(node.object as any);
         const parts = items
           .map((item: any) => item.String?.sval)
           .filter((s: any) => typeof s === 'string')
-          .map((s: string) => this.quoteIfNeeded(s));
+          .map((s: string) => QuoteUtils.quoteIdentifier(s));
         output.push(parts.join('.'));
       } else if (node.renameType === 'OBJECT_SCHEMA' && (node.object as any).List) {
         // Handle schema names - extract from List structure
         const items = ListUtils.unwrapList(node.object as any);
         if (items.length > 0 && items[0].String) {
-          output.push(this.quoteIfNeeded(items[0].String.sval));
+          output.push(QuoteUtils.quoteIdentifier(items[0].String.sval));
         } else {
           output.push(this.visit(node.object, context));
         }
@@ -7926,7 +7755,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     } else if (node.renameType === 'OBJECT_ROLE' && node.subname) {
       output.push(QuoteUtils.quoteIdentifier(node.subname), 'RENAME TO');
     } else if (node.renameType === 'OBJECT_SCHEMA' && node.subname) {
-      output.push(this.quoteIfNeeded(node.subname), 'RENAME TO');
+      output.push(QuoteUtils.quoteIdentifier(node.subname), 'RENAME TO');
     } else if (node.renameType === 'OBJECT_RULE') {
       output.push('RENAME TO');
     } else {
@@ -7960,15 +7789,8 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       output.push(this.RangeVar(node.relation, context));
     } else if (node.object) {
       // Handle operator family and operator class objects specially to format name USING access_method correctly
-      if ((node.objectType === 'OBJECT_OPFAMILY' || node.objectType === 'OBJECT_OPCLASS') && (node.object as any).List) {
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const accessMethod = items[0].String?.sval || '';
-          const objectName = items[1].String?.sval || '';
-          output.push(`${QuoteUtils.quoteIdentifier(objectName)} USING ${QuoteUtils.quoteIdentifier(accessMethod)}`);
-        } else {
-          output.push(this.visit(node.object, context));
-        }
+      if (node.objectType === 'OBJECT_OPFAMILY' || node.objectType === 'OBJECT_OPCLASS') {
+        output.push(this.accessMethodObjectName(node.object, context));
       } else {
         output.push(this.visit(node.object, context));
       }
@@ -11026,108 +10848,13 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     if (node.relation && (node.objectType === 'OBJECT_TABLE' || node.objectType === 'OBJECT_FOREIGN_TABLE' || node.objectType === 'OBJECT_MATVIEW')) {
       output.push(this.RangeVar(node.relation, context));
     } else if (node.object) {
-      // Handle domain objects specially to format schema.domain correctly
-      if (node.objectType === 'OBJECT_DOMAIN' && (node.object as any).List) {
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const schemaName = items[0].String?.sval || '';
-          const domainName = items[1].String?.sval || '';
-          output.push(QuoteUtils.quoteQualifiedIdentifier(schemaName, domainName));
-        } else {
-          output.push(this.visit(node.object as any, context));
-        }
-      } else if (node.objectType === 'OBJECT_TYPE' && (node.object as any).List) {
-        // Handle type objects specially to format schema.type correctly
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const schemaName = items[0].String?.sval || '';
-          const typeName = items[1].String?.sval || '';
-          output.push(QuoteUtils.quoteQualifiedIdentifier(schemaName, typeName));
-        } else {
-          output.push(this.visit(node.object as any, context));
-        }
-      } else if (node.objectType === 'OBJECT_CONVERSION' && (node.object as any).List) {
-        // Handle conversion objects specially to format schema.conversion correctly
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const schemaName = items[0].String?.sval || '';
-          const conversionName = items[1].String?.sval || '';
-          output.push(QuoteUtils.quoteQualifiedIdentifier(schemaName, conversionName));
-        } else {
-          output.push(this.visit(node.object as any, context));
-        }
-      } else if (node.objectType === 'OBJECT_TSPARSER' && (node.object as any).List) {
-        // Handle text search parser objects specially to format schema.parser correctly
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const schemaName = items[0].String?.sval || '';
-          const parserName = items[1].String?.sval || '';
-          output.push(QuoteUtils.quoteQualifiedIdentifier(schemaName, parserName));
-        } else {
-          output.push(this.visit(node.object as any, context));
-        }
-      } else if (node.objectType === 'OBJECT_TSCONFIGURATION' && (node.object as any).List) {
-        // Handle text search configuration objects specially to format schema.config correctly
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const schemaName = items[0].String?.sval || '';
-          const configName = items[1].String?.sval || '';
-          output.push(QuoteUtils.quoteQualifiedIdentifier(schemaName, configName));
-        } else {
-          output.push(this.visit(node.object as any, context));
-        }
-      } else if (node.objectType === 'OBJECT_TSTEMPLATE' && (node.object as any).List) {
-        // Handle text search template objects specially to format schema.template correctly
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const schemaName = items[0].String?.sval || '';
-          const templateName = items[1].String?.sval || '';
-          output.push(QuoteUtils.quoteQualifiedIdentifier(schemaName, templateName));
-        } else {
-          output.push(this.visit(node.object as any, context));
-        }
-      } else if (node.objectType === 'OBJECT_TSDICTIONARY' && (node.object as any).List) {
-        // Handle text search dictionary objects specially to format schema.dictionary correctly
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const schemaName = items[0].String?.sval || '';
-          const dictionaryName = items[1].String?.sval || '';
-          output.push(QuoteUtils.quoteQualifiedIdentifier(schemaName, dictionaryName));
-        } else {
-          output.push(this.visit(node.object as any, context));
-        }
-      } else if (node.objectType === 'OBJECT_OPCLASS' && (node.object as any).List) {
-        // Handle operator class objects: ALTER OPERATOR CLASS name USING access_method
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const accessMethod = items[0].String?.sval || '';
-          const opClassName = items[1].String?.sval || '';
-          output.push(`${QuoteUtils.quoteIdentifier(opClassName)} USING ${QuoteUtils.quoteIdentifier(accessMethod)}`);
-        } else if (items.length === 3) {
-          const accessMethod = items[0].String?.sval || '';
-          const schemaName = items[1].String?.sval || '';
-          const opClassName = items[2].String?.sval || '';
-          output.push(`${QuoteUtils.quoteQualifiedIdentifier(schemaName, opClassName)} USING ${QuoteUtils.quoteIdentifier(accessMethod)}`);
-        } else {
-          output.push(this.visit(node.object as any, context));
-        }
-      } else if (node.objectType === 'OBJECT_OPFAMILY' && (node.object as any).List) {
-        // Handle operator family objects: ALTER OPERATOR FAMILY name USING access_method
-        const items = ListUtils.unwrapList(node.object as any);
-        if (items.length === 2) {
-          const accessMethod = items[0].String?.sval || '';
-          const opFamilyName = items[1].String?.sval || '';
-          output.push(`${QuoteUtils.quoteIdentifier(opFamilyName)} USING ${QuoteUtils.quoteIdentifier(accessMethod)}`);
-        } else if (items.length === 3) {
-          const accessMethod = items[0].String?.sval || '';
-          const schemaName = items[1].String?.sval || '';
-          const opFamilyName = items[2].String?.sval || '';
-          output.push(`${QuoteUtils.quoteQualifiedIdentifier(schemaName, opFamilyName)} USING ${QuoteUtils.quoteIdentifier(accessMethod)}`);
-        } else {
-          output.push(this.visit(node.object as any, context));
-        }
-      }else {
-        output.push(this.visit(node.object as any, context));
+      const items = 'List' in node.object ? ListUtils.unwrapList(node.object) : [];
+      if (node.objectType === 'OBJECT_OPCLASS' || node.objectType === 'OBJECT_OPFAMILY') {
+        output.push(this.accessMethodObjectName(node.object, context));
+      } else if (SCHEMA_QUALIFIED_OBJECT_TYPES.includes(node.objectType) && items.length === 2) {
+        output.push(QuoteUtils.quoteQualifiedIdentifier(nameOf(items[0]), nameOf(items[1])));
+      } else {
+        output.push(this.visit(node.object, context));
       }
     }
 
@@ -11151,7 +10878,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     if (node.database) {
       output.push('IN DATABASE');
-      output.push(this.quoteIfNeeded(node.database));
+      output.push(QuoteUtils.quoteIdentifier(node.database));
     }
 
     if (node.setstmt) {
