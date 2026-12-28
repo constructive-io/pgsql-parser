@@ -63,7 +63,7 @@ v15to16.FuncCall = (node: any, context: any) => {
 // PG13-16: ALTER OPERATOR ... SET (RESTRICT = NONE) needs the explicit NONE before PG17
 const OPERATOR_OPTION_NONE = `
   DefElem(node: any, context: any): string {
-    if (!node.arg && node.defaction !== 'DEFELEM_DROP' && context.parentNodeTypes.includes('AlterOperatorStmt')) {
+    if (!node.arg && node.defaction !== 'DEFELEM_DROP' && context.parentNodeType === 'AlterOperatorStmt') {
       return \`\${node.defname} = NONE\`;
     }
     return super.DefElem(node, context);
