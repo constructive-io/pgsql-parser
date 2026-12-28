@@ -126,3 +126,42 @@ describe.each([
     expectRejected(sql, 'sval', original, value);
   });
 });
+
+describe('AST enum-like values', () => {
+  it.each([
+    ['CREATE TABLE t (a int GENERATED ALWAYS AS IDENTITY)', 'generated_when', 'a'],
+    ['CREATE TABLE t (a int, b int GENERATED ALWAYS AS (a) STORED)', 'generated_when', 'a'],
+    ['CREATE TABLE t (a int, b int GENERATED ALWAYS AS (a) STORED)', 'generated_kind', 's'],
+    ['CREATE TABLE t (a int REFERENCES r (id) MATCH FULL)', 'fk_matchtype', 'f'],
+    ['CREATE TABLE t (a int REFERENCES r (id) ON UPDATE CASCADE)', 'fk_upd_action', 'c'],
+    ['CREATE TABLE t (a int REFERENCES r (id) ON DELETE SET NULL)', 'fk_del_action', 'n'],
+    ['CREATE TABLE p1 PARTITION OF p FOR VALUES IN (1)', 'strategy', 'l'],
+    ['ALTER TABLE p ATTACH PARTITION p1 FOR VALUES WITH (MODULUS 2, REMAINDER 0)', 'strategy', 'h'],
+    ['CREATE TABLE t (a int) PARTITION BY LIST (a)', 'strategy', 'PARTITION_STRATEGY_LIST'],
+    ['CREATE UNLOGGED TABLE t (a int)', 'relpersistence', 'u'],
+    ['CREATE TEMPORARY VIEW v AS SELECT 1', 'relpersistence', 't'],
+    ['CREATE TEMPORARY SEQUENCE s', 'relpersistence', 't'],
+    ['CREATE TEMPORARY TABLE t AS SELECT 1', 'relpersistence', 't'],
+    ['WITH c AS MATERIALIZED (SELECT 1) SELECT * FROM c', 'ctematerialized', 'CTEMaterializeAlways'],
+    ['SELECT * FROM t FOR UPDATE NOWAIT', 'waitPolicy', 'LockWaitError'],
+    [`SELECT JSON_SERIALIZE('1' RETURNING bytea FORMAT JSON ENCODING UTF8)`, 'encoding', 'JS_ENC_UTF8'],
+    ['SET TRANSACTION READ ONLY', 'defname', 'transaction_read_only'],
+    ['SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY', 'defname', 'transaction_read_only'],
+    ['ALTER DEFAULT PRIVILEGES IN SCHEMA s GRANT SELECT ON TABLES TO r', 'defname', 'schemas'],
+  ])('rejects an unknown value in %s (%s)', (sql, field, original) => {
+    expect(editedSql(sql, field, original, original)).toBeTruthy();
+    expectRejected(sql, field, original, 'zz');
+  });
+});
+
+describe('AST operator class items', () => {
+  it.each([
+    'ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int)',
+    'CREATE OPERATOR CLASS c FOR TYPE int USING btree AS OPERATOR 1 <',
+    'CREATE OPERATOR CLASS c FOR TYPE int USING btree AS OPERATOR 1 s.< (int, int) FOR ORDER BY f',
+  ])('keeps the operator and rejects a non-operator name in %s', sql => {
+    const deparsed = deparseSync(parseSync(sql));
+    expect(deparseSync(parseSync(deparsed))).toBe(deparsed);
+    expectRejected(sql, 'sval', '<', '< x');
+  });
+});
