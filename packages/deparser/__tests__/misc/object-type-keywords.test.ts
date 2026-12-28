@@ -58,4 +58,14 @@ describe('object type keywords', () => {
     expect(() => Deparser.deparse({ DropStmt: { removeType: 'OBJECT_BOGUS', objects: [str('x')] } } as any))
       .toThrow('Unsupported objectType: OBJECT_BOGUS');
   });
+
+  it('does not take an inherited property name for an object type', () => {
+    expect(() => Deparser.deparse({ DropStmt: { removeType: 'constructor', objects: [str('x')] } } as any))
+      .toThrow('Unsupported objectType: constructor');
+    const grant = (targtype: string): any => ({
+      GrantStmt: { is_grant: true, targtype, objtype: 'constructor', objects: [str('x')], grantees: [{ RoleSpec: role }] }
+    });
+    expect(Deparser.deparse(grant('ACL_TARGET_ALL_IN_SCHEMA'))).toBe('GRANT ALL ON ALL TABLES IN SCHEMA x TO r');
+    expect(Deparser.deparse(grant('ACL_TARGET_DEFAULTS'))).toBe('GRANT ALL ON x TO r');
+  });
 });

@@ -315,11 +315,10 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   }
 
   private getObjectTypeKeyword(objectType: string): string {
-    const keyword = OBJECT_TYPE_KEYWORDS[objectType as t.ObjectType];
-    if (!keyword) {
+    if (!Object.prototype.hasOwnProperty.call(OBJECT_TYPE_KEYWORDS, objectType)) {
       throw new Error(`Unsupported objectType: ${objectType}`);
     }
-    return keyword;
+    return OBJECT_TYPE_KEYWORDS[objectType as t.ObjectType];
   }
 
   deparse(node: Node, context?: DeparserContext): string | null {
@@ -8215,7 +8214,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     output.push('ON');
 
     // Handle object type specification only for ALTER DEFAULT PRIVILEGES context
-    const pluralKeyword = GRANT_PLURAL_KEYWORDS[node.objtype];
+    const pluralKeyword = Object.prototype.hasOwnProperty.call(GRANT_PLURAL_KEYWORDS, node.objtype ?? '')
+      ? GRANT_PLURAL_KEYWORDS[node.objtype]
+      : undefined;
     if (pluralKeyword && node.targtype === 'ACL_TARGET_DEFAULTS') {
       output.push(pluralKeyword);
     }
