@@ -1,5 +1,10 @@
 import { keywordKindOf } from './kwlist';
 
+// A name PostgreSQL reads back unchanged without quotes, keywords aside
+function isLowerCaseName(ident: string): boolean {
+  return /^[a-z_][a-z0-9_]*$/.test(ident);
+}
+
 export class QuoteUtils {
   static escape(literal: string): string {
     return `'${literal.replace(/'/g, "''")}'`;
@@ -18,13 +23,9 @@ export class QuoteUtils {
    * This wraps the complete E-prefix logic including detection and formatting
    */
   static formatEString(value: string): string {
-    const needsEscape = QuoteUtils.needsEscapePrefix(value);
-    if (needsEscape) {
-      const escapedValue = QuoteUtils.escapeEString(value);
-      return `E'${escapedValue}'`;
-    } else {
-      return QuoteUtils.escape(value);
-    }
+    return QuoteUtils.needsEscapePrefix(value)
+      ? `E'${QuoteUtils.escapeEString(value)}'`
+      : QuoteUtils.escape(value);
   }
 
   /**
@@ -51,41 +52,10 @@ export class QuoteUtils {
    */
   static quoteIdentifier(ident: string): string {
     if (!ident) return ident;
-
-    let safe = true;
-
-    // Check first character: must be lowercase letter or underscore
-    const firstChar = ident[0];
-    if (!((firstChar >= 'a' && firstChar <= 'z') || firstChar === '_')) {
-      safe = false;
+    const kind = keywordKindOf(ident);
+    if (isLowerCaseName(ident) && (kind === 'NO_KEYWORD' || kind === 'UNRESERVED_KEYWORD')) {
+      return ident;
     }
-
-    // Check all characters
-    for (let i = 0; i < ident.length; i++) {
-      const ch = ident[i];
-      if ((ch >= 'a' && ch <= 'z') ||
-          (ch >= '0' && ch <= '9') ||
-          (ch === '_')) {
-        // okay
-      } else {
-        safe = false;
-      }
-    }
-
-    if (safe) {
-      // Check for keyword. We quote keywords except for unreserved ones.
-      // (In some cases we could avoid quoting a col_name or type_func_name
-      // keyword, but it seems much harder than it's worth to tell that.)
-      const kwKind = keywordKindOf(ident);
-      if (kwKind !== 'NO_KEYWORD' && kwKind !== 'UNRESERVED_KEYWORD') {
-        safe = false;
-      }
-    }
-
-    if (safe) {
-      return ident; // no change needed
-    }
-
     return QuoteUtils.quoteIdentifierAlways(ident);
   }
 
@@ -103,18 +73,7 @@ export class QuoteUtils {
   }
 
   static quoteIdentifierAlways(ident: string): string {
-    // Build quoted identifier with escaped embedded quotes
-    let result = '"';
-    for (let i = 0; i < ident.length; i++) {
-      const ch = ident[i];
-      if (ch === '"') {
-        result += '"'; // escape " as ""
-      }
-      result += ch;
-    }
-    result += '"';
-
-    return result;
+    return `"${ident.replace(/"/g, '""')}"`;
   }
 
   /**
@@ -129,41 +88,8 @@ export class QuoteUtils {
    * successfully in PostgreSQL without quotes.
    */
   static quoteIdentifierAfterDot(ident: string): string {
-    if (!ident) return ident;
-
-    let safe = true;
-
-    const firstChar = ident[0];
-    if (!((firstChar >= 'a' && firstChar <= 'z') || firstChar === '_')) {
-      safe = false;
-    }
-
-    for (let i = 0; i < ident.length; i++) {
-      const ch = ident[i];
-      if ((ch >= 'a' && ch <= 'z') ||
-          (ch >= '0' && ch <= '9') ||
-          (ch === '_')) {
-        // okay
-      } else {
-        safe = false;
-      }
-    }
-
-    if (safe) {
-      return ident;
-    }
-
-    let result = '"';
-    for (let i = 0; i < ident.length; i++) {
-      const ch = ident[i];
-      if (ch === '"') {
-        result += '"';
-      }
-      result += ch;
-    }
-    result += '"';
-
-    return result;
+    if (!ident || isLowerCaseName(ident)) return ident;
+    return QuoteUtils.quoteIdentifierAlways(ident);
   }
 
   /**
@@ -178,10 +104,7 @@ export class QuoteUtils {
    */
   static quoteDottedName(parts: string[]): string {
     if (!parts || parts.length === 0) return '';
-    if (parts.length === 1) {
-      return QuoteUtils.quoteIdentifier(parts[0]);
-    }
-    return parts.map((part, index) => 
+    return parts.map((part, index) =>
       index === 0 ? QuoteUtils.quoteIdentifier(part) : QuoteUtils.quoteIdentifierAfterDot(part)
     ).join('.');
   }
@@ -218,52 +141,10 @@ export class QuoteUtils {
    */
   static quoteIdentifierTypeName(ident: string): string {
     if (!ident) return ident;
-
-    let safe = true;
-
-    // Check first character: must be lowercase letter or underscore
-    const firstChar = ident[0];
-    if (!((firstChar >= 'a' && firstChar <= 'z') || firstChar === '_')) {
-      safe = false;
+    if (isLowerCaseName(ident) && keywordKindOf(ident) !== 'RESERVED_KEYWORD') {
+      return ident;
     }
-
-    // Check all characters
-    for (let i = 0; i < ident.length; i++) {
-      const ch = ident[i];
-      if ((ch >= 'a' && ch <= 'z') ||
-          (ch >= '0' && ch <= '9') ||
-          (ch === '_')) {
-        // okay
-      } else {
-        safe = false;
-      }
-    }
-
-    if (safe) {
-      // For type names, only quote RESERVED_KEYWORD
-      // COL_NAME_KEYWORD and TYPE_FUNC_NAME_KEYWORD are allowed unquoted in type positions
-      const kwKind = keywordKindOf(ident);
-      if (kwKind === 'RESERVED_KEYWORD') {
-        safe = false;
-      }
-    }
-
-    if (safe) {
-      return ident; // no change needed
-    }
-
-    // Build quoted identifier with escaped embedded quotes
-    let result = '"';
-    for (let i = 0; i < ident.length; i++) {
-      const ch = ident[i];
-      if (ch === '"') {
-        result += '"'; // escape " as ""
-      }
-      result += ch;
-    }
-    result += '"';
-
-    return result;
+    return QuoteUtils.quoteIdentifierAlways(ident);
   }
 
   /**

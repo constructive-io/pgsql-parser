@@ -34,7 +34,7 @@ describe('node dispatch', () => {
     'constructor',
     'toString',
     'getNodeType',
-    'quoteIfNeeded',
+    'createContext',
     'formatTypeMods',
     'deparseReturningList',
   ])('does not treat the %s method as a node type', (name) => {

@@ -537,7 +537,7 @@ exports[`object type keywords OBJECT_POLICY in every statement that names an obj
   "alterTable": "ALTER TABLE t",
   "comment": "COMMENT ON POLICY x IS 'c'",
   "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_POLICY",
-  "drop": "DROP POLICY",
+  "drop": "DROP POLICY x",
   "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
   "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
   "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
