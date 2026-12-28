@@ -6,6 +6,49 @@ import { ListUtils } from './utils/list-utils';
 import { SqlFormatter } from './utils/sql-formatter';
 import { DeparserContext, DeparserVisitor } from './visitors/base';
 
+const sequenceOptionNames = ['as', 'cache', 'cycle', 'increment', 'maxvalue', 'minvalue', 'owned_by', 'restart', 'sequence_name', 'start'];
+const roleOptionNames = [
+  'addroleto', 'adminmembers', 'bypassrls', 'canlogin', 'connectionlimit', 'createdb', 'createrole',
+  'inherit', 'isreplication', 'password', 'rolemembers', 'superuser', 'sysid', 'validUntil',
+];
+const functionOptionNames = [
+  'as', 'cost', 'language', 'leakproof', 'parallel', 'rows', 'security', 'set',
+  'strict', 'support', 'transform', 'volatility', 'window',
+];
+const statementOptionNames = new Map<string, readonly string[]>([
+  ['CreateSeqStmt', sequenceOptionNames],
+  ['AlterSeqStmt', sequenceOptionNames],
+  ['CreateRoleStmt', roleOptionNames],
+  ['AlterRoleStmt', roleOptionNames],
+  ['CreateFunctionStmt', functionOptionNames],
+  ['AlterFunctionStmt', functionOptionNames],
+  ['CreateExtensionStmt', ['cascade', 'new_version', 'schema']],
+  ['AlterExtensionStmt', ['new_version', 'schema']],
+]);
+const isolationLevels = ['READ UNCOMMITTED', 'READ COMMITTED', 'REPEATABLE READ', 'SERIALIZABLE'];
+
+function validateOptionName(value: string, names: readonly string[]): void {
+  if (!names.includes(value)) {
+    throw new Error('Invalid option name');
+  }
+}
+
+function keywordValue(value: unknown, allowed: readonly string[], label: string): string {
+  const keyword = typeof value === 'string' ? value.toUpperCase() : '';
+  if (!allowed.includes(keyword)) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return keyword;
+}
+
+function validateOperatorName(name: string): string {
+  if (!name || /[^~!@#%^&|`?+\-*/<>=]/.test(name) || name.includes('--') || name.includes('/*') ||
+      (name.length > 1 && /[+-]$/.test(name) && !/[~!@#%^&|`?]/.test(name))) {
+    throw new Error('Invalid operator name');
+  }
+  return name;
+}
+
 // WindowDef.frameOptions bit flags (src/include/nodes/parsenodes.h)
 const FRAMEOPTION_NONDEFAULT = 0x00001;
 const FRAMEOPTION_RANGE = 0x00002;
@@ -950,19 +993,10 @@ export class Deparser implements DeparserVisitor {
     throw new Error(`Unhandled A_Expr kind: ${kind}`);
   }
 
-  deparseOperatorName(name: t.Node[], context: DeparserContext): string {
-    if (!name || name.length === 0) {
-      return '';
-    }
-
-    if (name.length > 1) {
-      return `OPERATOR(${this.qualifiedOperatorName(name)})`;
-    }
-
-    const [operator] = name as any[];
-    return operator.String
-      ? QuoteUtils.operatorOrIdentifier(operator.String.sval || operator.String.str || '')
-      : this.visit(operator, context);
+  deparseOperatorName(name: t.Node[], _context: DeparserContext): string {
+    const parts = ListUtils.unwrapList(name);
+    const operator = this.qualifiedOperatorName(parts);
+    return parts.length > 1 ? `OPERATOR(${operator})` : operator;
   }
 
   private getOperatorPrecedence(operator: string): number {
@@ -2928,6 +2962,7 @@ export class Deparser implements DeparserVisitor {
           .map(option => {
             if (option.DefElem) {
               const defElem = option.DefElem;
+              validateOptionName(defElem.defname, sequenceOptionNames);
               if (defElem.defname === 'sequence_name') {
                 if (defElem.arg && defElem.arg.List) {
                   const nameList = ListUtils.unwrapList(defElem.arg)
@@ -3176,7 +3211,7 @@ export class Deparser implements DeparserVisitor {
                 const operatorList = ListUtils.unwrapList(operatorNode);
                 operator = this.deparseOperatorName(operatorList, context);
               } else if (operatorNode.String) {
-                operator = QuoteUtils.operatorOrIdentifier(operatorNode.String.sval);
+                operator = this.deparseOperatorName([operatorNode], context);
               } else {
                 operator = this.visit(operatorNode, context);
               }
@@ -3364,6 +3399,11 @@ export class Deparser implements DeparserVisitor {
       }
       return `SET ${this.visit(item, seqContext)}`;
     }).join(' ');
+  }
+
+  private stringValue(node: Node): unknown {
+    const value = node && this.getNodeData(node)?.sval;
+    return value && typeof value === 'object' ? value.sval : value;
   }
 
   // b_expr (used by DEFAULT) excludes IN/LIKE/BETWEEN and boolean operators.
@@ -4284,9 +4324,7 @@ export class Deparser implements DeparserVisitor {
             }
             return boolValue ? 'READ ONLY' : 'READ WRITE';
           } else if (defElem.defname === 'transaction_isolation') {
-            if (defElem.arg && defElem.arg.A_Const && defElem.arg.A_Const.sval) {
-              return `ISOLATION LEVEL ${defElem.arg.A_Const.sval.sval.toUpperCase()}`;
-            }
+            return `ISOLATION LEVEL ${keywordValue(this.stringValue(defElem.arg), isolationLevels, 'isolation level')}`;
           } else if (defElem.defname === 'transaction_deferrable') {
             // Handle both A_Const with ival (integer) and sval (string) values
             let boolValue = false;
@@ -4325,10 +4363,9 @@ export class Deparser implements DeparserVisitor {
     switch (node.kind) {
     case 'VAR_SET_VALUE':
       const localPrefix = node.is_local ? 'LOCAL ' : '';
-      if (node.jumble_args && node.name === 'xmloption' && node.args) {
-        const xmlValue = this.getNodeData(ListUtils.unwrapList(node.args)[0]);
-        const xmlOption = (typeof xmlValue.sval === 'object' ? xmlValue.sval.sval : xmlValue.sval) || '';
-        return `SET ${localPrefix}XML OPTION ${xmlOption.toUpperCase()}`;
+      if (node.jumble_args && node.name === 'xmloption') {
+        const xmlOption = keywordValue(this.stringValue(ListUtils.unwrapList(node.args)[0]), ['DOCUMENT', 'CONTENT'], 'XML option');
+        return `SET ${localPrefix}XML OPTION ${xmlOption}`;
       }
       const args = node.args ? ListUtils.unwrapList(node.args).map(arg => {
         const nodeData = this.getNodeData(arg);
@@ -4371,8 +4408,8 @@ export class Deparser implements DeparserVisitor {
             if (arg.DefElem) {
               const defElem = arg.DefElem;
               if (defElem.defname === 'transaction_isolation') {
-                const value = defElem.arg ? this.visit(defElem.arg, context) : '';
-                transactionOptions.push(`ISOLATION LEVEL ${value.replace(/'/g, '').toUpperCase()}`);
+                const level = keywordValue(this.stringValue(defElem.arg), isolationLevels, 'isolation level');
+                transactionOptions.push(`ISOLATION LEVEL ${level}`);
               } else if (defElem.defname === 'transaction_read_only') {
                 // Handle both A_Const with ival (integer) and sval (string) values
                 let boolValue = false;
@@ -5943,6 +5980,10 @@ export class Deparser implements DeparserVisitor {
   }
 
   DefElem(node: t.DefElem, context: DeparserContext): string {
+    const allowedNames = statementOptionNames.get(context.parentNodeTypes.at(-1));
+    if (allowedNames) {
+      validateOptionName(node.defname, allowedNames);
+    }
     if (!node.defname) {
       return '';
     }
@@ -5954,11 +5995,8 @@ export class Deparser implements DeparserVisitor {
         const listData = this.getNodeData(node.arg);
         const listItems = ListUtils.unwrapList(listData.items);
         const preservedName = this.preserveOperatorDefElemCase(node.defname);
-        if (listItems.length === 1 && listItems[0].String) {
-          return `${preservedName} = ${QuoteUtils.operatorOrIdentifier(listItems[0].String.sval)}`;
-        }
-        if (listItems.length > 1 && listItems.every((item: any) => item.String)) {
-          return `${preservedName} = OPERATOR(${this.qualifiedOperatorName(listItems)})`;
+        if (listItems.length > 0 && listItems.every((item: any) => item.String)) {
+          return `${preservedName} = ${this.deparseOperatorName(listItems, context)}`;
         }
       }
     }
@@ -6070,7 +6108,7 @@ export class Deparser implements DeparserVisitor {
           const listItems = ListUtils.unwrapList(listData.items);
           if (listItems.length === 1 && listItems[0].String) {
             const val = ['commutator', 'negator'].includes(node.defname.toLowerCase())
-              ? listItems[0].String.sval
+              ? this.deparseOperatorName(listItems, context)
               : QuoteUtils.quoteIdentifier(listItems[0].String.sval);
             return `${quotedDefname} = ${val}`;
           }
@@ -6296,7 +6334,7 @@ export class Deparser implements DeparserVisitor {
           return `SUPPORT ${QuoteUtils.quoteDottedName(parts)}`;
         }
         if (node.defname === 'volatility') {
-          return argValue.toUpperCase();
+          return keywordValue(this.stringValue(node.arg), ['IMMUTABLE', 'STABLE', 'VOLATILE'], 'function volatility');
         }
         if (node.defname === 'strict') {
           return argValue === 'true' ? 'STRICT' : 'CALLED ON NULL INPUT';
@@ -6323,7 +6361,7 @@ export class Deparser implements DeparserVisitor {
         return `${node.defname.toUpperCase()} ${argValue}`;
       }
 
-      if (context.parentNodeTypes.includes('CreateExtensionStmt') || context.parentNodeTypes.includes('AlterExtensionStmt') || context.parentNodeTypes.includes('CreateFdwStmt') || context.parentNodeTypes.includes('AlterFdwStmt')) {
+      if (context.parentNodeTypes.includes('CreateExtensionStmt') || context.parentNodeTypes.includes('AlterExtensionStmt')) {
         // AlterExtensionStmt specific cases
         if (context.parentNodeTypes.includes('AlterExtensionStmt')) {
           if (node.defname === 'new_version') {
@@ -6336,21 +6374,6 @@ export class Deparser implements DeparserVisitor {
           }
         }
 
-        // CreateFdwStmt specific cases
-        if (context.parentNodeTypes.includes('CreateFdwStmt')) {
-          if (['handler', 'validator'].includes(node.defname)) {
-            return `${node.defname === 'handler' ? 'HANDLER' : 'VALIDATOR'} ${argValue}`;
-          }
-          const quotedValue = typeof argValue === 'string'
-            ? QuoteUtils.escape(argValue)
-            : argValue;
-          return `${QuoteUtils.quoteIdentifier(node.defname)} ${quotedValue}`;
-        }
-
-
-
-
-
         // CreateExtensionStmt cases (schema, version, etc.)
         if (node.defname === 'cascade') {
           return argValue === 'true' ? 'CASCADE' : '';
@@ -6358,11 +6381,9 @@ export class Deparser implements DeparserVisitor {
         if (node.defname === 'new_version') {
           return `VERSION ${this.quoteDefElemArg(node.arg, argValue)}`;
         }
-        if (node.defname === 'schema' && node.arg && this.getNodeType(node.arg) === 'String') {
-          return `SCHEMA ${QuoteUtils.quoteIdentifier(this.getNodeData(node.arg).sval)}`;
+        if (node.defname === 'schema') {
+          return `SCHEMA ${QuoteUtils.quoteIdentifier(argValue)}`;
         }
-        // deparser-quoting-allow -- Extension clause names are grammar keywords.
-        return `${node.defname.toUpperCase()} ${argValue}`;
       }
 
       // Handle IndexStmt WITH clause options - no quotes, compact formatting
@@ -6697,12 +6718,7 @@ export class Deparser implements DeparserVisitor {
 
     // Add object type keyword
     if (node.objtype) {
-      try {
-        output.push(this.getObjectTypeKeyword(node.objtype));
-      } catch {
-        // Fallback to the raw objtype if not supported
-        output.push(node.objtype.toString());
-      }
+      output.push(this.getObjectTypeKeyword(node.objtype));
     }
 
     // Add the object itself
@@ -7033,11 +7049,10 @@ export class Deparser implements DeparserVisitor {
     }
   }
 
-  /** `schema.op` for an operator name list: schema parts quoted, the operator symbol as is. */
-  private qualifiedOperatorName(objname: any): string {
-    const names = ListUtils.unwrapList(objname ?? []).map((n: any) => (n.String ? n.String.sval || n.String.str : 'unknown'));
-    if (names.length === 0) return 'unknown';
-    return [...names.slice(0, -1).map((n: string) => QuoteUtils.quoteIdentifier(n)), names[names.length - 1]].join('.');
+  private qualifiedOperatorName(objname: t.Node[]): string {
+    const names = ListUtils.unwrapList(objname).map((item: any) => item?.String?.sval ?? item?.String?.str);
+    const operator = validateOperatorName(names.pop());
+    return [...names.map(name => QuoteUtils.quoteIdentifier(name)), operator].join('.');
   }
 
   CommentStmt(node: t.CommentStmt, context: DeparserContext): string {
@@ -7124,7 +7139,7 @@ export class Deparser implements DeparserVisitor {
         output.push('TRANSFORM');
         break;
       default:
-        output.push(node.objtype.replace('OBJECT_', ''));
+        output.push(this.getObjectTypeKeyword(node.objtype));
       }
     }
 
@@ -7178,11 +7193,7 @@ export class Deparser implements DeparserVisitor {
             // For operators, we need to handle ObjectWithArgs structure
             if (node.object && (node.object as any).ObjectWithArgs) {
               const objWithArgs = (node.object as any).ObjectWithArgs;
-              let operatorName = this.qualifiedOperatorName(objWithArgs.objname);
-
-              if (operatorName.startsWith('"') && operatorName.endsWith('"')) {
-                operatorName = operatorName.slice(1, -1);
-              }
+              const operatorName = this.qualifiedOperatorName(objWithArgs.objname);
 
               const args: string[] = [];
               if (objWithArgs.objargs) {
@@ -7245,12 +7256,7 @@ export class Deparser implements DeparserVisitor {
       } else if (node.objtype === 'OBJECT_OPERATOR' && node.object && (node.object as any).ObjectWithArgs) {
         // Handle direct ObjectWithArgs for OPERATOR syntax: COMMENT ON OPERATOR -(NONE, integer) IS 'comment'
         const objWithArgs = (node.object as any).ObjectWithArgs;
-        let operatorName = this.qualifiedOperatorName(objWithArgs.objname);
-
-        // Remove quotes from operator name if present
-        if (operatorName.startsWith('"') && operatorName.endsWith('"')) {
-          operatorName = operatorName.slice(1, -1);
-        }
+        const operatorName = this.qualifiedOperatorName(objWithArgs.objname);
 
         const args: string[] = [];
         if (objWithArgs.objargs) {
@@ -7354,11 +7360,12 @@ export class Deparser implements DeparserVisitor {
       }
     }
 
-    if (node.cmd_name) {
+    if (node.cmd_name !== undefined) {
+      const command = keywordValue(node.cmd_name, ['ALL', 'SELECT', 'INSERT', 'UPDATE', 'DELETE'], 'policy command');
       if (context.isPretty()) {
-        output.push(context.newline() + context.indent(`FOR ${node.cmd_name.toUpperCase()}`));
+        output.push(context.newline() + context.indent(`FOR ${command}`));
       } else {
-        output.push('FOR', node.cmd_name.toUpperCase());
+        output.push('FOR', command);
       }
     }
 
@@ -8972,7 +8979,7 @@ export class Deparser implements DeparserVisitor {
         output.push('ROLE');
         break;
       default:
-        output.push(node.objtype.replace('OBJECT_', ''));
+        output.push(this.getObjectTypeKeyword(node.objtype));
       }
     }
 
@@ -9728,14 +9735,7 @@ export class Deparser implements DeparserVisitor {
       const seqContext = context.spawn('CreateSeqStmt');
       const optionStrs = ListUtils.unwrapList(node.options)
         .filter(option => option != null && this.getNodeType(option) !== 'undefined')
-        .map(option => {
-          try {
-            return this.visit(option, seqContext);
-          } catch (error) {
-            console.warn(`Error processing option in CreateSeqStmt: ${error instanceof Error ? error.message : String(error)}`);
-            return '';
-          }
-        })
+        .map(option => this.visit(option, seqContext))
         .filter(str => str !== '')
         .join(' ');
       if (optionStrs) {
@@ -9768,18 +9768,8 @@ export class Deparser implements DeparserVisitor {
     if (node.options && node.options.length > 0) {
       const seqContext = context.spawn('AlterSeqStmt');
       const optionStrs = ListUtils.unwrapList(node.options)
-        .filter(option => option && option !== undefined)
-        .map(option => {
-          try {
-            if (!option || this.getNodeType(option) === 'undefined') {
-              return '';
-            }
-            return this.visit(option, seqContext);
-          } catch (error) {
-            console.warn(`Error processing option in AlterSeqStmt: ${error instanceof Error ? error.message : String(error)}`);
-            return '';
-          }
-        })
+        .filter(option => option != null && this.getNodeType(option) !== 'undefined')
+        .map(option => this.visit(option, seqContext))
         .filter(str => str && str.trim().length > 0)
         .join(' ');
       if (optionStrs) {
@@ -10183,20 +10173,7 @@ export class Deparser implements DeparserVisitor {
 
     switch (node.kind) {
     case 'OBJECT_OPERATOR':
-      output.push('CREATE OPERATOR');
-
-      if (node.defnames && node.defnames.length > 0) {
-        const names = ListUtils.unwrapList(node.defnames).map((name, index) => {
-          if (index === node.defnames.length - 1) {
-            const nodeData = this.getNodeData(name);
-            if (nodeData && nodeData.sval) {
-              return nodeData.sval; // Return operator symbol unquoted
-            }
-          }
-          return this.visit(name, context); // Quote schema/namespace names normally
-        });
-        output.push(names.join('.'));
-      }
+      output.push('CREATE OPERATOR', this.qualifiedOperatorName(node.defnames));
 
       if (node.definition && node.definition.length > 0) {
         output.push('(');
@@ -10212,11 +10189,8 @@ export class Deparser implements DeparserVisitor {
 
               if ((defName.toLowerCase() === 'commutator' || defName.toLowerCase() === 'negator') && defValue.List) {
                 const listItems = ListUtils.unwrapList(defValue.List.items);
-                if (listItems.length === 1 && listItems[0].String) {
-                  return `${preservedDefName} = ${QuoteUtils.operatorOrIdentifier(listItems[0].String.sval)}`;
-                }
-                if (listItems.length > 1 && listItems.every(item => item.String)) {
-                  return `${preservedDefName} = OPERATOR(${this.qualifiedOperatorName(listItems)})`;
+                if (listItems.length > 0 && listItems.every(item => item.String)) {
+                  return `${preservedDefName} = ${this.deparseOperatorName(listItems, context)}`;
                 }
               }
               return `${preservedDefName} = ${this.visit(defValue, context)}`;
@@ -10663,9 +10637,7 @@ export class Deparser implements DeparserVisitor {
       output.push('TABLE');
       break;
     default:
-      // Fallback to the raw value if unknown
-      output.push(node.amtype || '');
-      break;
+      throw new Error('Invalid access method type');
     }
 
     if (node.handler_name && node.handler_name.length > 0) {
@@ -11739,7 +11711,7 @@ export class Deparser implements DeparserVisitor {
         output.push('DELETE');
         break;
       default:
-        output.push(node.event.toString());
+        throw new Error('Invalid rule event');
       }
     }
 
@@ -11985,12 +11957,7 @@ export class Deparser implements DeparserVisitor {
   AlterObjectSchemaStmt(node: t.AlterObjectSchemaStmt, context: DeparserContext): string {
     const output: string[] = ['ALTER'];
 
-    try {
-      output.push(this.getObjectTypeKeyword(node.objectType));
-    } catch {
-      // Fallback to objectType string if not supported
-      output.push(node.objectType.toString());
-    }
+    output.push(this.getObjectTypeKeyword(node.objectType));
 
     if (node.missing_ok) {
       output.push('IF EXISTS');
