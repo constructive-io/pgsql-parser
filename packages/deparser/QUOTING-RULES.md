@@ -391,9 +391,9 @@ The following AST node handlers should use `quoteDottedName()` for their name co
 | `TypeName` | `names` | Type name (e.g., `pg_catalog.int4`) |
 | `CollateClause` | `collname` | Collation name |
 
-### The quoteIfNeeded Helper
+### Standalone identifiers
 
-The `deparser.ts` file contains a `quoteIfNeeded()` method that routes to `QuoteUtils.quoteIdentifier()`. This is the strict quoting policy and should be used for standalone identifiers, not for dotted-name tails.
+The visitors call `QuoteUtils.quoteIdentifier()` directly. This is the strict quoting policy and should be used for standalone identifiers, not for dotted-name tails.
 
 ## String Comparison Pitfall
 
