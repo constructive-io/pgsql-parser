@@ -1315,68 +1315,41 @@ export class Deparser implements DeparserVisitor {
   }
 
   DeleteStmt(node: t.DeleteStmt, context: DeparserContext): string {
-    try {
-      const output: string[] = [];
+    const output: string[] = [];
 
-      if (node.withClause) {
-        try {
-          output.push(this.WithClause(node.withClause, context));
-        } catch (error) {
-          console.warn(`Error processing withClause in DeleteStmt: ${error instanceof Error ? error.message : String(error)}`);
-          throw new Error(`Error deparsing DeleteStmt: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-
-      output.push('DELETE');
-      output.push('FROM');
-
-      if (!node.relation) {
-        throw new Error('DeleteStmt requires a relation');
-      }
-      output.push(this.RangeVar(node.relation, context));
-
-      if (node.usingClause) {
-        output.push('USING');
-        const usingList = ListUtils.unwrapList(node.usingClause);
-        const usingItems = usingList
-          .filter(item => item != null && this.getNodeType(item) !== 'undefined')
-          .map(item => {
-            try {
-              return this.visit(item, context);
-            } catch (error) {
-              console.warn(`Error processing usingClause item in DeleteStmt: ${error instanceof Error ? error.message : String(error)}`);
-              return '';
-            }
-          })
-          .filter(item => item && item.trim());
-        if (usingItems.length > 0) {
-          output.push(usingItems.join(', '));
-        }
-      }
-
-      if (node.whereClause) {
-        output.push('WHERE');
-        try {
-          output.push(this.visit(node.whereClause, context));
-        } catch (error) {
-          console.warn(`Error processing whereClause in DeleteStmt: ${error instanceof Error ? error.message : String(error)}`);
-          throw new Error(`Error deparsing DeleteStmt: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-
-      if (node.returningClause) {
-        try {
-          output.push(this.ReturningClause(node.returningClause, context));
-        } catch (error) {
-          console.warn(`Error processing returningClause in DeleteStmt: ${error instanceof Error ? error.message : String(error)}`);
-          throw new Error(`Error deparsing DeleteStmt: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-
-      return output.join(' ');
-    } catch (error) {
-      throw new Error(`Error deparsing DeleteStmt: ${error instanceof Error ? error.message : String(error)}`);
+    if (node.withClause) {
+      output.push(this.WithClause(node.withClause, context));
     }
+
+    output.push('DELETE');
+    output.push('FROM');
+
+    if (!node.relation) {
+      throw new Error('DeleteStmt requires a relation');
+    }
+    output.push(this.RangeVar(node.relation, context));
+
+    if (node.usingClause) {
+      output.push('USING');
+      const usingItems = ListUtils.unwrapList(node.usingClause)
+        .filter(item => item != null && this.getNodeType(item) !== 'undefined')
+        .map(item => this.visit(item, context))
+        .filter(item => item && item.trim());
+      if (usingItems.length > 0) {
+        output.push(usingItems.join(', '));
+      }
+    }
+
+    if (node.whereClause) {
+      output.push('WHERE');
+      output.push(this.visit(node.whereClause, context));
+    }
+
+    if (node.returningClause) {
+      output.push(this.ReturningClause(node.returningClause, context));
+    }
+
+    return output.join(' ');
   }
 
   WithClause(node: t.WithClause, context: DeparserContext): string {
@@ -1512,21 +1485,13 @@ export class Deparser implements DeparserVisitor {
     return ListUtils.unwrapList(list)
       .filter(item => item != null && this.getNodeType(item) !== 'undefined')
       .map(item => {
-        try {
-          // Handle ResTarget wrapper
-          if (this.getNodeType(item) === 'ResTarget') {
-            const resTarget = this.getNodeData(item) as any;
-            const val = resTarget.val ? this.visit(resTarget.val, context) : '';
-            const alias = resTarget.name ? ` AS ${QuoteUtils.quoteIdentifier(resTarget.name)}` : '';
-            return val + alias;
-          } else {
-            const val = this.visit(item, context);
-            return val;
-          }
-        } catch (error) {
-          console.warn(`Error processing returning item: ${error instanceof Error ? error.message : String(error)}`);
-          return '';
+        if (this.getNodeType(item) === 'ResTarget') {
+          const resTarget = this.getNodeData(item) as any;
+          const val = resTarget.val ? this.visit(resTarget.val, context) : '';
+          const alias = resTarget.name ? ` AS ${QuoteUtils.quoteIdentifier(resTarget.name)}` : '';
+          return val + alias;
         }
+        return this.visit(item, context);
       })
       .filter(item => item && item.trim())
       .join(', ');
@@ -1936,11 +1901,9 @@ export class Deparser implements DeparserVisitor {
         return 'NULL';
       }
 
-      console.warn('A_Const: Unhandled object structure:', JSON.stringify(nodeAny, null, 2));
-      return 'NULL';
     }
 
-    return 'NULL';
+    throw new Error(`A_Const: unsupported constant: ${JSON.stringify(nodeAny)}`);
   }
 
   ColumnRef(node: t.ColumnRef, context: DeparserContext): string {
@@ -11353,35 +11316,30 @@ export class Deparser implements DeparserVisitor {
         const functionStrs = ListUtils.unwrapList(node.functions)
           .filter(func => func != null)
           .map(func => {
-            try {
-              const nodeType = this.getNodeType(func);
-              if (nodeType === 'List') {
-                // Handle List containing [FuncCall, List of ColumnDefs]
-                const listData = this.getNodeData(func) as any;
-                if (listData && listData.items && Array.isArray(listData.items)) {
-                  const items = listData.items;
-                  if (items.length >= 2) {
-                    const funcCall = this.visit(items[0], context);
-                    const coldefList = this.getNodeData(items[1]) as any;
-                    if (coldefList && coldefList.items && Array.isArray(coldefList.items)) {
-                      const coldefs = coldefList.items
-                        .map((coldef: any) => this.visit(coldef, context))
-                        .filter((str: string) => str && str.trim());
-                      if (coldefs.length > 0) {
-                        return `${funcCall} AS (${coldefs.join(', ')})`;
-                      }
+            const nodeType = this.getNodeType(func);
+            if (nodeType === 'List') {
+              // Handle List containing [FuncCall, List of ColumnDefs]
+              const listData = this.getNodeData(func) as any;
+              if (listData && listData.items && Array.isArray(listData.items)) {
+                const items = listData.items;
+                if (items.length >= 2) {
+                  const funcCall = this.visit(items[0], context);
+                  const coldefList = this.getNodeData(items[1]) as any;
+                  if (coldefList && coldefList.items && Array.isArray(coldefList.items)) {
+                    const coldefs = coldefList.items
+                      .map((coldef: any) => this.visit(coldef, context))
+                      .filter((str: string) => str && str.trim());
+                    if (coldefs.length > 0) {
+                      return `${funcCall} AS (${coldefs.join(', ')})`;
                     }
-                    return funcCall;
-                  } else if (items.length === 1) {
-                    return this.visit(items[0], context);
                   }
+                  return funcCall;
+                } else if (items.length === 1) {
+                  return this.visit(items[0], context);
                 }
               }
-              return this.visit(func, context);
-            } catch (error) {
-              console.warn(`Error processing function in RangeFunction: ${error instanceof Error ? error.message : String(error)}`);
-              return '';
             }
+            return this.visit(func, context);
           })
           .filter(str => str && str.trim());
 
@@ -11394,23 +11352,18 @@ export class Deparser implements DeparserVisitor {
         const functionStrs = ListUtils.unwrapList(node.functions)
           .filter(func => func != null)
           .map(func => {
-            try {
-              const nodeType = this.getNodeType(func);
-              if (nodeType === 'List') {
-                // Handle List containing [FuncCall, potentially empty second item]
-                const listData = this.getNodeData(func) as any;
-                if (listData && listData.items && Array.isArray(listData.items)) {
-                  const items = listData.items;
-                  if (items.length >= 1) {
-                    return this.visit(items[0], context);
-                  }
+            const nodeType = this.getNodeType(func);
+            if (nodeType === 'List') {
+              // Handle List containing [FuncCall, potentially empty second item]
+              const listData = this.getNodeData(func) as any;
+              if (listData && listData.items && Array.isArray(listData.items)) {
+                const items = listData.items;
+                if (items.length >= 1) {
+                  return this.visit(items[0], context);
                 }
               }
-              return this.visit(func, context);
-            } catch (error) {
-              console.warn(`Error processing function in RangeFunction: ${error instanceof Error ? error.message : String(error)}`);
-              return '';
             }
+            return this.visit(func, context);
           })
           .filter(str => str && str.trim());
         if (functionStrs.length > 0) {
