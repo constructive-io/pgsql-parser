@@ -26,6 +26,15 @@ describe('numeric literals in hand-built ASTs', () => {
     expect(() => Deparser.deparse(selectConst(aConst) as any)).toThrow(/Invalid (numeric|integer) literal/);
   });
 
+  it.each([
+    ['sval', { sval: 'a' }],
+    ['wrapped sval', { sval: { sval: 'a' } }],
+    ['sval.String', { sval: { String: { sval: 'a' } } }],
+    ['val.String', { val: { String: { sval: 'a' } } }]
+  ])('prints a string constant stored as %s', (_label, aConst) => {
+    expect(Deparser.deparse(selectConst(aConst) as any)).toBe("SELECT 'a'");
+  });
+
   it('rejects non-numeric Float and Integer nodes', () => {
     const deparser = new Deparser([]);
     expect(() => deparser.Float({ fval: '1; DROP TABLE t' }, {} as any)).toThrow(/Invalid numeric literal/);

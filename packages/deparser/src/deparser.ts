@@ -382,7 +382,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   }
 
   private getObjectTypeKeyword(objectType: string): string {
-    if (!Object.hasOwn(OBJECT_TYPE_KEYWORDS, objectType)) {
+    if (!Object.prototype.hasOwnProperty.call(OBJECT_TYPE_KEYWORDS, objectType)) {
       throw new Error(`Unsupported objectType: ${objectType}`);
     }
     return OBJECT_TYPE_KEYWORDS[objectType as t.ObjectType];
@@ -1766,7 +1766,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       if (typeof value !== 'object') {
         return format(value);
       }
-      const inner = (value as Record<string, unknown>)[field];
+      // { sval: { sval } } or { sval: { String: { sval } } }
+      const nested = value as Record<string, Record<string, unknown> | undefined>;
+      const inner = nested[field] ?? nested.String?.[field];
       if (inner !== undefined) {
         return format(inner);
       }
@@ -7830,7 +7832,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     output.push('ON');
 
     // Handle object type specification only for ALTER DEFAULT PRIVILEGES context
-    const pluralKeyword = Object.hasOwn(GRANT_PLURAL_KEYWORDS, node.objtype ?? '')
+    const pluralKeyword = Object.prototype.hasOwnProperty.call(GRANT_PLURAL_KEYWORDS, node.objtype ?? '')
       ? GRANT_PLURAL_KEYWORDS[node.objtype]
       : undefined;
     if (pluralKeyword && node.targtype === 'ACL_TARGET_DEFAULTS') {
