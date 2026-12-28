@@ -108,6 +108,9 @@ export class DeparserContext {
 
   /** A keyword followed by its items. */
   clause(keyword: string, items: string[], separator: string = ','): string {
+    if (items.length === 0) {
+      return keyword;
+    }
     return keyword + (this.prettyMode ? this.newline() : ' ') + this.list(items, separator);
   }
 
@@ -127,9 +130,22 @@ export class DeparserContext {
     return clauses.filter(clause => clause.trim() !== '').join(this.newline());
   }
 
-  /** A sub-clause that starts its own indented line when pretty. */
+  /** A sub-clause that starts its own indented line when pretty. Join the parts with words(). */
   ownLine(text: string): string {
-    return this.prettyMode ? this.newline() + this.indent(text) : ' ' + text;
+    return this.prettyMode ? this.newline() + this.indent(text) : text;
+  }
+
+  /** Joins parts with spaces; a part that starts its own line needs none. */
+  words(parts: string[]): string {
+    const newline = this.newline();
+    return parts
+      .map((part, index) => (index === 0 || (this.prettyMode && part.startsWith(newline)) ? part : ' ' + part))
+      .join('');
+  }
+
+  /** Operands of AND / OR: each operator starts its own indented line when pretty. */
+  chain(operands: string[], operator: string): string {
+    return operands.join(this.prettyMode ? this.newline() + this.indent(operator + ' ') : ` ${operator} `);
   }
 
   /**

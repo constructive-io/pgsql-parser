@@ -9,7 +9,7 @@ exports[`non-pretty: pretty/cte-3.sql 1`] = `"WITH RECURSIVE employee_hierarchy 
 exports[`non-pretty: pretty/cte-4.sql 1`] = `"WITH sales_summary AS (SELECT region, product_category, sum(amount) AS total FROM sales GROUP BY region, product_category), regional_totals AS (SELECT region, sum(total) AS region_total FROM sales_summary GROUP BY region) SELECT s.region, s.product_category, s.total, r.region_total FROM sales_summary AS s JOIN regional_totals AS r ON s.region = r.region"`;
 
 exports[`pretty: pretty/cte-1.sql 1`] = `
-"WITH 
+"WITH
   regional_sales AS (SELECT
     region,
     sum(sales_amount) AS total_sales
@@ -21,7 +21,7 @@ FROM regional_sales"
 `;
 
 exports[`pretty: pretty/cte-2.sql 1`] = `
-"WITH 
+"WITH
   regional_sales AS (SELECT
     region,
     sum(sales_amount) AS total_sales
@@ -37,7 +37,7 @@ FROM top_regions"
 `;
 
 exports[`pretty: pretty/cte-3.sql 1`] = `
-"WITH RECURSIVE 
+"WITH RECURSIVE
   employee_hierarchy AS (SELECT
     id,
     name,
@@ -60,7 +60,7 @@ FROM employee_hierarchy"
 `;
 
 exports[`pretty: pretty/cte-4.sql 1`] = `
-"WITH 
+"WITH
   sales_summary AS (SELECT
     region,
     product_category,

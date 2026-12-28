@@ -93,19 +93,7 @@ export abstract class TableVisitors extends QueryVisitors {
         return this.deparse(el, context.spawn('CreateStmt'));
       });
 
-      if (context.isPretty()) {
-        const formattedElements = elementStrs.map(el => {
-          const trimmedEl = el.trim();
-          // Remove leading newlines from constraint elements to avoid extra blank lines
-          if (trimmedEl.startsWith('\n')) {
-            return context.indent(trimmedEl.substring(1));
-          }
-          return context.indent(trimmedEl);
-        }).join(',' + context.newline());
-        output.push('(' + context.newline() + formattedElements + context.newline() + ')');
-      } else {
-        output.push(context.parens(elementStrs.join(', ')));
-      }
+      output.push(context.block(elementStrs.map(el => el.trim())));
     }else if (!node.partbound) {
       output.push(context.parens(''));
     }
@@ -178,88 +166,70 @@ export abstract class TableVisitors extends QueryVisitors {
   }
 
   ColumnDef(node: t.ColumnDef, context: DeparserContext): string {
-    const output: string[] = [];
+    const { column, qualifiers } = this.columnDefParts(node, context);
+    return [...column, ...qualifiers].join(' ');
+  }
+
+  // column is the name, type and options; qualifiers are the collation, constraints and default.
+  private columnDefParts(node: t.ColumnDef, context: DeparserContext): { column: string[]; qualifiers: string[] } {
+    const column: string[] = [];
+    const qualifiers: string[] = [];
 
     if (node.colname) {
-      output.push(node.typeName
+      column.push(node.typeName
         ? QuoteUtils.quoteIdentifierBeforeType(node.colname)
         : QuoteUtils.quoteIdentifier(node.colname));
     }
 
     if (node.typeName) {
-      output.push(this.TypeName(node.typeName, context));
+      column.push(this.TypeName(node.typeName, context));
     }
 
     if (node.storage_name) {
-      output.push('STORAGE', QuoteUtils.keywordOrIdentifier(node.storage_name, ['default']));
+      column.push('STORAGE', QuoteUtils.keywordOrIdentifier(node.storage_name, ['default']));
     }
 
     if (node.compression) {
-      output.push('COMPRESSION', QuoteUtils.quoteIdentifier(node.compression));
+      column.push('COMPRESSION', QuoteUtils.quoteIdentifier(node.compression));
     }
 
     if (node.fdwoptions && node.fdwoptions.length > 0) {
-      output.push('OPTIONS');
       const columnContext = context.spawn('ColumnDef');
       const options = ListUtils.unwrapList(node.fdwoptions).map(opt => this.visit(opt, columnContext));
-      output.push(`(${options.join(', ')})`);
+      column.push('OPTIONS', `(${options.join(', ')})`);
     }
 
     if (node.collClause) {
-      output.push(this.CollateClause(node.collClause, context));
+      qualifiers.push(this.CollateClause(node.collClause, context));
     }
 
-    if (node.constraints) {
-      const constraints = ListUtils.unwrapList(node.constraints);
-      const constraintStrs = constraints.map(constraint => {
-        const columnConstraintContext = context.spawn('ColumnDef', { isColumnConstraint: true });
-        return this.visit(constraint, columnConstraintContext);
-      });
-      output.push(...constraintStrs);
+    const columnConstraintContext = context.spawn('ColumnDef', { isColumnConstraint: true });
+    for (const constraint of ListUtils.unwrapList(node.constraints)) {
+      qualifiers.push(this.visit(constraint, columnConstraintContext));
     }
 
     if (node.raw_default) {
-      output.push('DEFAULT');
-      output.push(this.visit(node.raw_default, context));
+      qualifiers.push('DEFAULT ' + this.visit(node.raw_default, context));
     }
 
     if (node.generated) {
-      output.push('GENERATED ALWAYS AS');
-      output.push(`(${node.generated})`);
-      output.push('STORED');
+      qualifiers.push(`GENERATED ALWAYS AS (${node.generated}) STORED`);
     }
 
     if (node.is_not_null) {
-      output.push('NOT NULL');
+      qualifiers.push('NOT NULL');
     }
 
-    return output.join(' ');
+    return { column, qualifiers };
   }
 
   Constraint(node: t.Constraint, context: DeparserContext): string {
-    const output = this.constraintParts(node, context).parts;
-
-    if (context.isPretty() && node.contype === 'CONSTR_FOREIGN') {
-      let result = '';
-      for (let i = 0; i < output.length; i++) {
-        if (output[i].startsWith('\n')) {
-          result += output[i];
-        } else {
-          if (i > 0 && !output[i-1].startsWith('\n')) {
-            result += ' ';
-          }
-          result += output[i];
-        }
-      }
-      return result;
-    }
-    return output.join(' ');
-  }
-
-  // actionsStart is the index in parts of the first ON UPDATE / ON DELETE clause of a foreign key.
-  private constraintParts(node: t.Constraint, context: DeparserContext): { parts: string[]; actionsStart: number } {
     const output: string[] = [];
-    let actionsStart = -1;
+
+    // Clauses of a table constraint, and the actions of any foreign key,
+    // start their own lines when pretty
+    const tableLine = (text: string) => (context.isColumnConstraint ? text : context.ownLine(text));
+    const foreignKeyLine = (text: string) => (node.contype === 'CONSTR_FOREIGN' ? context.ownLine(text) : text);
 
     // Handle constraint name if present
     if (node.conname && (node.contype === 'CONSTR_CHECK' || node.contype === 'CONSTR_UNIQUE' || node.contype === 'CONSTR_PRIMARY' || node.contype === 'CONSTR_FOREIGN' || node.contype === 'CONSTR_NOTNULL' || node.contype === 'CONSTR_EXCLUSION')) {
@@ -294,22 +264,10 @@ export abstract class TableVisitors extends QueryVisitors {
       }
       break;
     case 'CONSTR_CHECK':
-      if (context.isPretty() && !context.isColumnConstraint) {
-        output.push('\n' + context.indent('CHECK'));
-      } else {
-        output.push('CHECK');
-      }
+      output.push(tableLine('CHECK'));
       if (node.raw_expr) {
-        if (context.isPretty()) {
-          const checkExpr = this.visit(node.raw_expr, context);
-          if (checkExpr.includes('\n')) {
-            output.push('(\n' + context.indent(checkExpr) + '\n)');
-          } else {
-            output.push(`(${checkExpr})`);
-          }
-        } else {
-          output.push(context.parens(this.visit(node.raw_expr, context)));
-        }
+        const checkExpr = this.visit(node.raw_expr, context);
+        output.push(checkExpr.includes(context.newline()) ? context.block([checkExpr]) : context.parens(checkExpr));
       }
       // PG18: constraints are enforced unless explicitly NOT ENFORCED
       // (libpg-query omits false booleans, so undefined means not enforced)
@@ -386,12 +344,7 @@ export abstract class TableVisitors extends QueryVisitors {
             }
             return this.visit(option, context);
           });
-        if (context.isPretty()) {
-          const indentedOptions = optionStrs.map(option => context.indent(option));
-          output.push('(\n' + indentedOptions.join('\n') + '\n)');
-        } else {
-          output.push(`(${optionStrs.join(' ')})`);
-        }
+        output.push(context.block(optionStrs, ''));
       }
       break;
     case 'CONSTR_PRIMARY':
@@ -407,11 +360,7 @@ export abstract class TableVisitors extends QueryVisitors {
       this.appendIndexConstraintOptions(node, output, context);
       break;
     case 'CONSTR_UNIQUE':
-      if (context.isPretty() && !context.isColumnConstraint) {
-        output.push('\n' + context.indent('UNIQUE'));
-      } else {
-        output.push('UNIQUE');
-      }
+      output.push(tableLine('UNIQUE'));
       if (node.nulls_not_distinct) {
         output.push('NULLS NOT DISTINCT');
       }
@@ -428,60 +377,26 @@ export abstract class TableVisitors extends QueryVisitors {
     case 'CONSTR_FOREIGN':
       // Only add "FOREIGN KEY" for table-level constraints, not column-level constraints
       if (!context.isColumnConstraint) {
-        if (context.isPretty()) {
-          output.push('\n' + context.indent('FOREIGN KEY'));
-          if (node.fk_attrs && node.fk_attrs.length > 0) {
-            output.push(`(${this.deparseKeyAttrs(node.fk_attrs, node.fk_with_period, context)})`);
-          }
-          output.push('\n' + context.indent('REFERENCES'));
-        } else {
-          output.push('FOREIGN KEY');
-          if (node.fk_attrs && node.fk_attrs.length > 0) {
-            output.push(`(${this.deparseKeyAttrs(node.fk_attrs, node.fk_with_period, context)})`);
-          }
-          output.push('REFERENCES');
+        output.push(tableLine('FOREIGN KEY'));
+        if (node.fk_attrs && node.fk_attrs.length > 0) {
+          output.push(`(${this.deparseKeyAttrs(node.fk_attrs, node.fk_with_period, context)})`);
         }
-      } else {
-        output.push('REFERENCES');
       }
+      output.push(tableLine('REFERENCES'));
       if (node.pktable) {
-        if (context.isPretty() && !context.isColumnConstraint) {
-          const lastIndex = output.length - 1;
-          if (lastIndex >= 0 && output[lastIndex].includes('REFERENCES')) {
-            output[lastIndex] += ' ' + this.RangeVar(node.pktable, context);
-          } else {
-            output.push(this.RangeVar(node.pktable, context));
-          }
-        } else {
-          output.push(this.RangeVar(node.pktable, context));
-        }
+        output.push(this.RangeVar(node.pktable, context));
       }
       if (node.pk_attrs && node.pk_attrs.length > 0) {
-        const pkAttrs = this.deparseKeyAttrs(node.pk_attrs, node.pk_with_period, context);
-        if (context.isPretty() && !context.isColumnConstraint) {
-          const lastIndex = output.length - 1;
-          if (lastIndex >= 0) {
-            output[lastIndex] += ` (${pkAttrs})`;
-          } else {
-            output.push(`(${pkAttrs})`);
-          }
-        } else {
-          output.push(`(${pkAttrs})`);
-        }
+        output.push(`(${this.deparseKeyAttrs(node.pk_attrs, node.pk_with_period, context)})`);
       }
       const matchClause = keywordFor(node.fk_matchtype || 's', foreignKeyMatchKeywords, 'foreign key match type');
       if (matchClause) {
-        if (context.isPretty() && !context.isColumnConstraint) {
-          output.push('\n' + context.indent(matchClause));
-        } else {
-          output.push(matchClause);
-        }
+        output.push(tableLine(matchClause));
       }
-      actionsStart = output.length;
       const updateAction = keywordFor(node.fk_upd_action || 'a', foreignKeyActionKeywords, 'foreign key action');
       if (updateAction) {
         const updateClause = `ON UPDATE ${updateAction}`;
-        output.push(context.isPretty() ? '\n' + context.indent(updateClause) : updateClause);
+        output.push(foreignKeyLine(updateClause));
       }
       const deleteAction = keywordFor(node.fk_del_action || 'a', foreignKeyActionKeywords, 'foreign key action');
       if (deleteAction) {
@@ -492,23 +407,15 @@ export abstract class TableVisitors extends QueryVisitors {
             .join(', ');
           deleteClause += ` (${setColumns})`;
         }
-        output.push(context.isPretty() ? '\n' + context.indent(deleteClause) : deleteClause);
+        output.push(foreignKeyLine(deleteClause));
       }
       // PG18: constraints are enforced unless explicitly NOT ENFORCED
       // (libpg-query omits false booleans, so undefined means not enforced)
       if (node.is_enforced !== true && !context.isDomainConstraint) {
-        if (context.isPretty() && !context.isColumnConstraint) {
-          output.push('\n' + context.indent('NOT ENFORCED'));
-        } else {
-          output.push('NOT ENFORCED');
-        }
+        output.push(tableLine('NOT ENFORCED'));
       } else if (node.skip_validation && !context.isDomainConstraint) {
         // NOT ENFORCED implies NOT VALID, so only emit NOT VALID when enforced
-        if (context.isPretty() && !context.isColumnConstraint) {
-          output.push('\n' + context.indent('NOT VALID'));
-        } else {
-          output.push('NOT VALID');
-        }
+        output.push(tableLine('NOT VALID'));
       }
       break;
     case 'CONSTR_ATTR_DEFERRABLE':
@@ -569,59 +476,20 @@ export abstract class TableVisitors extends QueryVisitors {
     // Handle deferrable constraints for all constraint types that support it
     if (node.contype === 'CONSTR_PRIMARY' || node.contype === 'CONSTR_UNIQUE' || node.contype === 'CONSTR_FOREIGN' || node.contype === 'CONSTR_EXCLUSION') {
       if (node.deferrable) {
-        if (context.isPretty() && node.contype === 'CONSTR_FOREIGN') {
-          output.push('\n' + context.indent('DEFERRABLE'));
-          if (node.initdeferred === true) {
-            output.push('\n' + context.indent('INITIALLY DEFERRED'));
-          } else if (node.initdeferred === false) {
-            output.push('\n' + context.indent('INITIALLY IMMEDIATE'));
-          }
-        } else {
-          output.push('DEFERRABLE');
-          if (node.initdeferred === true) {
-            output.push('INITIALLY DEFERRED');
-          } else if (node.initdeferred === false) {
-            output.push('INITIALLY IMMEDIATE');
-          }
+        output.push(foreignKeyLine('DEFERRABLE'));
+        if (node.initdeferred === true) {
+          output.push(foreignKeyLine('INITIALLY DEFERRED'));
+        } else if (node.initdeferred === false) {
+          output.push(foreignKeyLine('INITIALLY IMMEDIATE'));
         }
       } else if (node.deferrable === false) {
-        if (context.isPretty() && node.contype === 'CONSTR_FOREIGN') {
-          output.push('\n' + context.indent('NOT DEFERRABLE'));
-        } else {
-          output.push('NOT DEFERRABLE');
-        }
+        output.push(foreignKeyLine('NOT DEFERRABLE'));
       } else if (node.initdeferred) {
         output.push('INITIALLY DEFERRED');
       }
     }
 
-    return { parts: output, actionsStart };
-  }
-
-  // A column-level UNIQUE with nothing after the keyword.
-  private isBareUniqueConstraint(node: Node): boolean {
-    const constraint = (node as { Constraint?: t.Constraint }).Constraint;
-    return constraint?.contype === 'CONSTR_UNIQUE'
-      && !constraint.conname
-      && !constraint.nulls_not_distinct
-      && !constraint.keys?.length
-      && !constraint.indexname
-      && !constraint.including?.length
-      && !constraint.options?.length
-      && !constraint.indexspace
-      && constraint.deferrable === undefined
-      && !constraint.initdeferred;
-  }
-
-  // A column-level REFERENCES t (cols) ON DELETE CASCADE with no MATCH, ON UPDATE or DEFERRABLE clause.
-  private isCascadingColumnReference(node: Node): node is { Constraint: t.Constraint } {
-    const constraint = (node as { Constraint?: t.Constraint }).Constraint;
-    return constraint?.contype === 'CONSTR_FOREIGN'
-      && !!constraint.pk_attrs?.length
-      && (constraint.fk_matchtype || 's') === 's'
-      && (constraint.fk_upd_action || 'a') === 'a'
-      && constraint.fk_del_action === 'c'
-      && constraint.deferrable === undefined;
+    return context.words(output);
   }
 
   private appendIndexConstraintOptions(node: t.Constraint, output: string[], context: DeparserContext): void {
@@ -949,21 +817,8 @@ export abstract class TableVisitors extends QueryVisitors {
     }
 
     if (node.cmds && node.cmds.length > 0) {
-      const commands = ListUtils.unwrapList(node.cmds);
-      if (context.isPretty()) {
-        const commandsStr = commands
-          .map(cmd => {
-            const cmdStr = this.visit(cmd, alterContext);
-            return context.newline() + context.indent(cmdStr);
-          })
-          .join(',');
-        output.push(commandsStr);
-      } else {
-        const commandsStr = commands
-          .map(cmd => this.visit(cmd, alterContext))
-          .join(', ');
-        output.push(commandsStr);
-      }
+      const commands = ListUtils.unwrapList(node.cmds).map(cmd => this.visit(cmd, alterContext));
+      return context.clause(output.join(' '), commands);
     }
 
     return output.join(' ');
@@ -984,111 +839,9 @@ export abstract class TableVisitors extends QueryVisitors {
           output.push('IF NOT EXISTS');
         }
         if (node.def) {
-          const colDefData = this.getNodeData(node.def);
-            
-          if (context.isPretty()) {
-            const parts: string[] = [];
-            const indentedParts: string[] = [];
-              
-            if (colDefData.colname) {
-              parts.push(colDefData.typeName
-                ? QuoteUtils.quoteIdentifierBeforeType(colDefData.colname)
-                : QuoteUtils.quoteIdentifier(colDefData.colname));
-            }
-
-            if (colDefData.typeName) {
-              parts.push(this.TypeName(colDefData.typeName, context));
-            }
-
-            if (colDefData.is_not_null) {
-              indentedParts.push('NOT NULL');
-            }
-
-            if (colDefData.collClause) {
-              indentedParts.push(this.CollateClause(colDefData.collClause, context));
-            }
-
-            if (colDefData.constraints) {
-              const constraints = ListUtils.unwrapList(colDefData.constraints);
-              constraints.forEach(constraint => {
-                const columnConstraintContext = context.spawn('ColumnDef', { isColumnConstraint: true });
-                if (this.isCascadingColumnReference(constraint)) {
-                  // REFERENCES on one line, ON DELETE CASCADE and what follows on the next
-                  const { parts, actionsStart } = this.constraintParts(constraint.Constraint, columnConstraintContext);
-                  indentedParts.push(parts.slice(0, actionsStart).join(' '));
-                  indentedParts.push(['ON DELETE CASCADE', ...parts.slice(actionsStart + 1)].join(' '));
-                } else if (this.isBareUniqueConstraint(constraint) && colDefData.raw_default) {
-                  const defaultStr = 'DEFAULT ' + this.visit(colDefData.raw_default, context);
-                  indentedParts.push('UNIQUE ' + defaultStr);
-                } else {
-                  indentedParts.push(this.visit(constraint, columnConstraintContext));
-                }
-              });
-            }
-
-            if (colDefData.raw_default && !colDefData.constraints?.some((c: Node) => this.isBareUniqueConstraint(c))) {
-              const defaultStr = 'DEFAULT ' + this.visit(colDefData.raw_default, context);
-              indentedParts.push(defaultStr);
-            }
-
-            if (colDefData.fdwoptions && colDefData.fdwoptions.length > 0) {
-              indentedParts.push('OPTIONS');
-              const columnContext = context.spawn('ColumnDef');
-              const options = ListUtils.unwrapList(colDefData.fdwoptions).map(opt => this.visit(opt, columnContext));
-              indentedParts.push(`(${options.join(', ')})`);
-            }
-
-            let result = parts.join(' ');
-            if (indentedParts.length > 0) {
-              const indentedStr = indentedParts.map(part => context.indent(part)).join(context.newline());
-              result += context.newline() + indentedStr;
-            }
-              
-            output.push(result);
-          } else {
-            const parts: string[] = [];
-
-            if (colDefData.colname) {
-              parts.push(colDefData.typeName
-                ? QuoteUtils.quoteIdentifierBeforeType(colDefData.colname)
-                : QuoteUtils.quoteIdentifier(colDefData.colname));
-            }
-
-            if (colDefData.typeName) {
-              parts.push(this.TypeName(colDefData.typeName, context));
-            }
-
-            if (colDefData.collClause) {
-              parts.push(this.CollateClause(colDefData.collClause, context));
-            }
-
-            if (colDefData.fdwoptions && colDefData.fdwoptions.length > 0) {
-              parts.push('OPTIONS');
-              const columnContext = context.spawn('ColumnDef');
-              const options = ListUtils.unwrapList(colDefData.fdwoptions).map(opt => this.visit(opt, columnContext));
-              parts.push(`(${options.join(', ')})`);
-            }
-
-            if (colDefData.constraints) {
-              const constraints = ListUtils.unwrapList(colDefData.constraints);
-              const constraintStrs = constraints.map(constraint => {
-                const columnConstraintContext = context.spawn('ColumnDef', { isColumnConstraint: true });
-                return this.visit(constraint, columnConstraintContext);
-              });
-              parts.push(...constraintStrs);
-            }
-
-            if (colDefData.raw_default) {
-              parts.push('DEFAULT');
-              parts.push(this.visit(colDefData.raw_default, context));
-            }
-
-            if (colDefData.is_not_null) {
-              parts.push('NOT NULL');
-            }
-
-            output.push(parts.join(' '));
-          }
+          // The column on one line, each of its constraints on its own line when pretty
+          const { column, qualifiers } = this.columnDefParts(this.getNodeData(node.def), context);
+          output.push(context.clause(column.join(' '), qualifiers, ''));
         }
         if (node.behavior === 'DROP_CASCADE') {
           output.push('CASCADE');
@@ -1670,75 +1423,35 @@ export abstract class TableVisitors extends QueryVisitors {
 
     output.push(initialParts.join(' '));
 
-    // Add ON clause on new line in pretty mode
     if (node.table) {
-      if (context.isPretty()) {
-        output.push(context.newline() + context.indent(`ON ${this.RangeVar(node.table, context)}`));
-      } else {
-        output.push('ON');
-        output.push(this.RangeVar(node.table, context));
-      }
+      output.push(context.ownLine(`ON ${this.RangeVar(node.table, context)}`));
     }
 
-    // Handle AS RESTRICTIVE/PERMISSIVE clause
     if (node.permissive === undefined) {
-      if (context.isPretty()) {
-        output.push(context.newline() + context.indent('AS RESTRICTIVE'));
-      } else {
-        output.push('AS', 'RESTRICTIVE');
-      }
+      output.push(context.ownLine('AS RESTRICTIVE'));
     } else if (node.permissive === true) {
-      if (context.isPretty()) {
-        output.push(context.newline() + context.indent('AS PERMISSIVE'));
-      } else {
-        output.push('AS', 'PERMISSIVE');
-      }
+      output.push(context.ownLine('AS PERMISSIVE'));
     }
 
     if (node.cmd_name !== undefined) {
       const command = keywordValue(node.cmd_name, ['ALL', 'SELECT', 'INSERT', 'UPDATE', 'DELETE'], 'policy command');
-      if (context.isPretty()) {
-        output.push(context.newline() + context.indent(`FOR ${command}`));
-      } else {
-        output.push('FOR', command);
-      }
+      output.push(context.ownLine(`FOR ${command}`));
     }
 
     if (node.roles && node.roles.length > 0) {
       const roles = ListUtils.unwrapList(node.roles).map(role => this.visit(role, context));
-      if (context.isPretty()) {
-        output.push(context.newline() + context.indent(`TO ${roles.join(', ')}`));
-      } else {
-        output.push('TO');
-        output.push(roles.join(', '));
-      }
+      output.push(context.ownLine(`TO ${roles.join(', ')}`));
     }
 
     if (node.qual) {
-      if (context.isPretty()) {
-        const qualExpr = this.visit(node.qual, context);
-        output.push(context.newline() + context.indent('USING ('));
-        output.push(context.newline() + context.indent(context.indent(qualExpr)));
-        output.push(context.newline() + context.indent(')'));
-      } else {
-        output.push('USING');
-        output.push(`(${this.visit(node.qual, context)})`);
-      }
+      output.push(context.ownLine('USING ' + context.block([this.visit(node.qual, context)])));
     }
 
     if (node.with_check) {
-      if (context.isPretty()) {
-        const checkExpr = this.visit(node.with_check, context);
-        output.push(context.newline() + context.indent('WITH CHECK ('));
-        output.push(context.newline() + context.indent(context.indent(checkExpr)));
-        output.push(context.newline() + context.indent(')'));
-      } else {
-        output.push('WITH CHECK');
-        output.push(`(${this.visit(node.with_check, context)})`);
-      }
+      output.push(context.ownLine('WITH CHECK ' + context.block([this.visit(node.with_check, context)])));
     }
 
-    return context.isPretty() ? output.join('') : output.join(' ');
+    return context.words(output);
   }
 
   AlterPolicyStmt(node: t.AlterPolicyStmt, context: DeparserContext): string {
@@ -1912,169 +1625,62 @@ export abstract class TableVisitors extends QueryVisitors {
       output.push(QuoteUtils.quoteIdentifier(node.trigname));
     }
 
-    if (context.isPretty()) {
-      const components: string[] = [];
+    const clauses: string[] = [];
 
-      const timing: string[] = [];
-      if (node.timing & 2) timing.push('BEFORE');
-      else if (node.timing & 64) timing.push('INSTEAD OF');
-      else timing.push('AFTER');
+    const timing = node.timing & 2 ? 'BEFORE' : node.timing & 64 ? 'INSTEAD OF' : 'AFTER';
 
-      const events: string[] = [];
-      if (node.events & 4) events.push('INSERT');
-      if (node.events & 8) events.push('DELETE');
-      if (node.events & 16) {
-        let updateStr = 'UPDATE';
-        if (node.columns && node.columns.length > 0) {
-          const columnNames = ListUtils.unwrapList(node.columns)
-            .map(col => this.visit(col, context))
-            .join(', ');
-          updateStr += ' OF ' + columnNames;
-        }
-        events.push(updateStr);
-      }
-      if (node.events & 32) events.push('TRUNCATE');
-
-      components.push(context.indent(timing.join(' ') + ' ' + events.join(' OR ')));
-
-      if (node.relation) {
-        components.push(context.indent('ON ' + this.RangeVar(node.relation, context)));
-      }
-
-      if (node.transitionRels && node.transitionRels.length > 0) {
-        const transitionClauses = ListUtils.unwrapList(node.transitionRels)
-          .map(rel => this.visit(rel, context))
-          .join(' ');
-        components.push(context.indent('REFERENCING ' + transitionClauses));
-      }
-
-      if (node.constrrel) {
-        components.push(context.indent('FROM ' + this.RangeVar(node.constrrel, context)));
-      }
-
-      if (node.deferrable) {
-        components.push(context.indent('DEFERRABLE'));
-      }
-
-      if (node.initdeferred) {
-        components.push(context.indent('INITIALLY DEFERRED'));
-      }
-
-      if (node.row) {
-        components.push(context.indent('FOR EACH ROW'));
-      } else {
-        components.push(context.indent('FOR EACH STATEMENT'));
-      }
-
-      if (node.whenClause) {
-        const whenStr = 'WHEN (' + this.visit(node.whenClause, context) + ')';
-        components.push(context.indent(whenStr));
-      }
-
-      let executeStr = 'EXECUTE';
-      if (node.funcname && node.funcname.length > 0) {
-        const funcName = ListUtils.unwrapList(node.funcname)
-          .map(name => this.visit(name, context))
-          .join('.');
-        executeStr += ' FUNCTION ' + funcName;
-      }
-
-      if (node.args && node.args.length > 0) {
-        const argContext = context.spawn('CreateTrigStmt', { isStringLiteral: true });
-        const args = ListUtils.unwrapList(node.args)
-          .map(arg => this.visit(arg, argContext))
-          .join(', ');
-        executeStr += '(' + args + ')';
-      } else {
-        executeStr += '()';
-      }
-
-      components.push(context.indent(executeStr));
-
-      return output.join(' ') + context.newline() + components.join(context.newline());
-    } else {
-      const timing: string[] = [];
-      if (node.timing & 2) timing.push('BEFORE');
-      else if (node.timing & 64) timing.push('INSTEAD OF');
-      else timing.push('AFTER');
-      output.push(timing.join(' '));
-
-      const events: string[] = [];
-      if (node.events & 4) events.push('INSERT');
-      if (node.events & 8) events.push('DELETE');
-      if (node.events & 16) events.push('UPDATE');
-      if (node.events & 32) events.push('TRUNCATE');
-      output.push(events.join(' OR '));
-
-      if (node.columns && node.columns.length > 0) {
-        output.push('OF');
-        const columnNames = ListUtils.unwrapList(node.columns)
-          .map(col => this.visit(col, context))
-          .join(', ');
-        output.push(columnNames);
-      }
-
-      output.push('ON');
-      if (node.relation) {
-        output.push(this.RangeVar(node.relation, context));
-      }
-
-      if (node.constrrel) {
-        output.push('FROM');
-        output.push(this.RangeVar(node.constrrel, context));
-      }
-
-      if (node.deferrable) {
-        output.push('DEFERRABLE');
-      }
-
-      if (node.initdeferred) {
-        output.push('INITIALLY DEFERRED');
-      }
-
-      if (node.transitionRels && node.transitionRels.length > 0) {
-        output.push('REFERENCING');
-        const transitionClauses = ListUtils.unwrapList(node.transitionRels)
-          .map(rel => this.visit(rel, context))
-          .join(' ');
-        output.push(transitionClauses);
-      }
-
-      if (node.row) {
-        output.push('FOR EACH ROW');
-      } else {
-        output.push('FOR EACH STATEMENT');
-      }
-
-      if (node.whenClause) {
-        output.push('WHEN');
-        output.push('(');
-        output.push(this.visit(node.whenClause, context));
-        output.push(')');
-      }
-
-      output.push('EXECUTE');
-      if (node.funcname && node.funcname.length > 0) {
-        const funcName = ListUtils.unwrapList(node.funcname)
-          .map(name => this.visit(name, context))
-          .join('.');
-        output.push('FUNCTION', funcName);
-      }
-
-      if (node.args && node.args.length > 0) {
-        output.push('(');
-        const argContext = context.spawn('CreateTrigStmt', { isStringLiteral: true });
-        const args = ListUtils.unwrapList(node.args)
-          .map(arg => this.visit(arg, argContext))
-          .join(', ');
-        output.push(args);
-        output.push(')');
-      } else {
-        output.push('()');
-      }
-
-      return output.join(' ');
+    const events: string[] = [];
+    if (node.events & 4) events.push('INSERT');
+    if (node.events & 8) events.push('DELETE');
+    if (node.events & 16) {
+      const columnNames = ListUtils.unwrapList(node.columns).map(col => this.visit(col, context));
+      events.push(columnNames.length > 0 ? 'UPDATE OF ' + columnNames.join(', ') : 'UPDATE');
     }
+    if (node.events & 32) events.push('TRUNCATE');
+
+    clauses.push(timing + ' ' + events.join(' OR '));
+
+    if (node.relation) {
+      clauses.push('ON ' + this.RangeVar(node.relation, context));
+    }
+
+    if (node.constrrel) {
+      clauses.push('FROM ' + this.RangeVar(node.constrrel, context));
+    }
+
+    if (node.deferrable) {
+      clauses.push('DEFERRABLE');
+    }
+
+    if (node.initdeferred) {
+      clauses.push('INITIALLY DEFERRED');
+    }
+
+    if (node.transitionRels && node.transitionRels.length > 0) {
+      const transitionClauses = ListUtils.unwrapList(node.transitionRels)
+        .map(rel => this.visit(rel, context))
+        .join(' ');
+      clauses.push('REFERENCING ' + transitionClauses);
+    }
+
+    clauses.push(node.row ? 'FOR EACH ROW' : 'FOR EACH STATEMENT');
+
+    if (node.whenClause) {
+      clauses.push('WHEN ' + context.parens(this.visit(node.whenClause, context)));
+    }
+
+    let execute = 'EXECUTE';
+    if (node.funcname && node.funcname.length > 0) {
+      const funcName = ListUtils.unwrapList(node.funcname)
+        .map(name => this.visit(name, context))
+        .join('.');
+      execute += ' FUNCTION ' + funcName;
+    }
+    const argContext = context.spawn('CreateTrigStmt', { isStringLiteral: true });
+    const args = ListUtils.unwrapList(node.args).map(arg => this.visit(arg, argContext));
+    clauses.push(execute + context.parens(args.join(', ')));
+
+    return context.clause(output.join(' '), clauses, '');
   }
 
   TriggerTransition(node: t.TriggerTransition, context: DeparserContext): string {

@@ -404,21 +404,11 @@ export abstract class ExpressionVisitors extends TypeVisitors {
 
     switch (boolop) {
     case 'AND_EXPR':
-      if (context.isPretty() && args.length > 1) {
-        const andArgs = args.map(arg => this.visit(arg, boolContext)).join(context.newline() + context.indent('AND '));
-        return formatStr.replace('%s', () => andArgs);
-      } else {
-        const andArgs = args.map(arg => this.visit(arg, boolContext)).join(' AND ');
-        return formatStr.replace('%s', () => andArgs);
-      }
-    case 'OR_EXPR':
-      if (context.isPretty() && args.length > 1) {
-        const orArgs = args.map(arg => this.visit(arg, boolContext)).join(context.newline() + context.indent('OR '));
-        return formatStr.replace('%s', () => orArgs);
-      } else {
-        const orArgs = args.map(arg => this.visit(arg, boolContext)).join(' OR ');
-        return formatStr.replace('%s', () => orArgs);
-      }
+    case 'OR_EXPR': {
+      const operands = args.map(arg => this.visit(arg, boolContext));
+      const chained = context.chain(operands, boolop === 'AND_EXPR' ? 'AND' : 'OR');
+      return formatStr.replace('%s', () => chained);
+    }
     case 'NOT_EXPR':
       return `NOT (${this.visit(args[0], context)})`;
     default:
@@ -655,11 +645,7 @@ export abstract class ExpressionVisitors extends TypeVisitors {
     if (windowParts.length === 0) {
       return ' OVER ()';
     }
-    if (context.isPretty() && windowParts.length > 1) {
-      const formattedParts = windowParts.map(part => context.indent(part));
-      return ` OVER (${context.newline()}${formattedParts.join(context.newline())}${context.newline()})`;
-    }
-    return ` OVER (${windowParts.join(' ')})`;
+    return ' OVER ' + (windowParts.length > 1 ? context.block(windowParts, '') : context.parens(windowParts[0]));
   }
 
   FuncExpr(node: t.FuncExpr, context: DeparserContext): string {
@@ -742,34 +728,12 @@ export abstract class ExpressionVisitors extends TypeVisitors {
       output.push(this.visit(node.arg, context));
     }
 
-    const args = ListUtils.unwrapList(node.args);
-
-    if (context.isPretty() && args.length > 0) {
-      for (const arg of args) {
-        const whenClause = this.visit(arg, context);
-        output.push(context.newline() + context.indent(whenClause));
-      }
-
-      if (node.defresult) {
-        const elseResult = this.visit(node.defresult, context);
-        output.push(context.newline() + context.indent('ELSE ' + elseResult));
-      }
-
-      output.push(context.newline() + 'END');
-      return output.join(' ');
-    } else {
-      for (const arg of args) {
-        output.push(this.visit(arg, context));
-      }
-
-      if (node.defresult) {
-        output.push('ELSE');
-        output.push(this.visit(node.defresult, context));
-      }
-
-      output.push('END');
-      return output.join(' ');
+    const branches = ListUtils.unwrapList(node.args).map(arg => this.visit(arg, context));
+    if (node.defresult) {
+      branches.push('ELSE ' + this.visit(node.defresult, context));
     }
+
+    return context.lines([context.clause(output.join(' '), branches, ''), 'END']);
   }
 
   CoalesceExpr(node: t.CoalesceExpr, context: DeparserContext): string {

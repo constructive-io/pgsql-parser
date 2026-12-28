@@ -1369,12 +1369,7 @@ export abstract class UtilityVisitors extends ObjectVisitors {
     }
 
     if (node.action) {
-      const actionStr = this.GrantStmt(node.action, context);
-      if (context.isPretty()) {
-        return output.join(' ') + context.newline() + context.indent(actionStr);
-      } else {
-        output.push(actionStr);
-      }
+      return context.clause(output.join(' '), [this.GrantStmt(node.action, context)]);
     }
 
     return output.join(' ');

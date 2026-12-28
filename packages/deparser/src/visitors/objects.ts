@@ -59,12 +59,7 @@ export abstract class ObjectVisitors extends TableVisitors {
           .map((param: any) => this.visit(param, context));
 
         if (params.length > 0) {
-          if (context.isPretty()) {
-            const formattedParams = params.map(p => context.indent(p)).join(',' + context.newline());
-            output.push(funcName + '(' + context.newline() + formattedParams + context.newline() + ')');
-          } else {
-            output.push(funcName + '(' + params.join(', ') + ')');
-          }
+          output.push(funcName + context.block(params));
         } else {
           output.push(funcName + '()');
         }
@@ -85,14 +80,7 @@ export abstract class ObjectVisitors extends TableVisitors {
           return paramData.mode === 'FUNC_PARAM_TABLE';
         })
         .map((param: any) => this.visit(param, context));
-      if (context.isPretty()) {
-        const formattedTableParams = tableParams.map(p => context.indent(p)).join(',' + context.newline());
-        output.push('RETURNS TABLE (' + context.newline() + formattedTableParams + context.newline() + ')');
-      } else {
-        output.push('RETURNS TABLE (');
-        output.push(tableParams.join(', '));
-        output.push(')');
-      }
+      output.push('RETURNS TABLE ' + context.block(tableParams));
     } else if (node.returnType) {
       output.push('RETURNS');
       output.push(this.TypeName(node.returnType as any, context));

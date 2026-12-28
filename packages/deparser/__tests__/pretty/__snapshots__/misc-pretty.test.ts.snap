@@ -26,7 +26,7 @@ exports[`non-pretty: pretty/misc-12.sql 1`] = `"SELECT id, (SELECT CASE WHEN cou
 
 exports[`non-pretty: pretty/misc-13.sql 1`] = `"SELECT id, CASE WHEN rank() OVER (ORDER BY score DESC) = 1 THEN 'top' ELSE 'normal' END AS tier FROM players"`;
 
-exports[`non-pretty: pretty/misc-14.sql 1`] = `"CREATE TRIGGER decrease_job_queue_count_on_delete AFTER DELETE ON dashboard_jobs.jobs FOR EACH ROW WHEN ( old.queue_name IS NOT NULL ) EXECUTE FUNCTION dashboard_jobs.tg_decrease_job_queue_count ()"`;
+exports[`non-pretty: pretty/misc-14.sql 1`] = `"CREATE TRIGGER decrease_job_queue_count_on_delete AFTER DELETE ON dashboard_jobs.jobs FOR EACH ROW WHEN (old.queue_name IS NOT NULL) EXECUTE FUNCTION dashboard_jobs.tg_decrease_job_queue_count()"`;
 
 exports[`non-pretty: pretty/misc-15.sql 1`] = `"ALTER DEFAULT PRIVILEGES IN SCHEMA dashboard_jobs GRANT EXECUTE ON FUNCTIONS TO administrator"`;
 
@@ -35,7 +35,7 @@ exports[`non-pretty: pretty/misc-16.sql 1`] = `"GRANT EXECUTE ON FUNCTION dashbo
 exports[`non-pretty: pretty/misc-17.sql 1`] = `"SELECT CAST((t.date AT TIME ZONE 'America/New_York')::text AS date) FROM tbl AS t"`;
 
 exports[`pretty: pretty/misc-1.sql 1`] = `
-"WITH 
+"WITH
   recent_orders AS (SELECT
     o.id,
     o.user_id,
@@ -93,13 +93,13 @@ exports[`pretty: pretty/misc-4.sql 1`] = `
 "SELECT
   p.id,
   p.title,
-  CASE 
+  CASE
     WHEN EXISTS (SELECT 1
     FROM reviews AS r
     WHERE
       r.product_id = p.id
-      AND r.rating >= 4) THEN 'Popular' 
-    ELSE 'Unrated' 
+      AND r.rating >= 4) THEN 'Popular'
+    ELSE 'Unrated'
   END AS status
 FROM products AS p
 WHERE
@@ -107,7 +107,7 @@ WHERE
 `;
 
 exports[`pretty: pretty/misc-5.sql 1`] = `
-"WITH 
+"WITH
   logs AS (SELECT
     id,
     payload::json ->> 'event' AS event,
@@ -178,65 +178,65 @@ ORDER BY
 
 exports[`pretty: pretty/misc-7.sql 1`] = `
 "SELECT
-  CASE 
-    WHEN n = 2 THEN ARRAY['month'] 
-    WHEN n = 4 THEN ARRAY['year'] 
-    WHEN n = 6 THEN ARRAY['year', 'month'] 
-    WHEN n = 8 THEN ARRAY['day'] 
-    WHEN n = 1024 THEN ARRAY['hour'] 
-    WHEN n = 1032 THEN ARRAY['day', 'hour'] 
-    WHEN n = 2048 THEN ARRAY['minute'] 
-    WHEN n = 3072 THEN ARRAY['hour', 'minute'] 
-    WHEN n = 3080 THEN ARRAY['day', 'minute'] 
-    WHEN n = 4096 THEN ARRAY['second'] 
-    WHEN n = 6144 THEN ARRAY['minute', 'second'] 
-    WHEN n = 7168 THEN ARRAY['hour', 'second'] 
-    WHEN n = 7176 THEN ARRAY['day', 'second'] 
-    WHEN n = 32767 THEN CAST(ARRAY[] AS text[]) 
+  CASE
+    WHEN n = 2 THEN ARRAY['month']
+    WHEN n = 4 THEN ARRAY['year']
+    WHEN n = 6 THEN ARRAY['year', 'month']
+    WHEN n = 8 THEN ARRAY['day']
+    WHEN n = 1024 THEN ARRAY['hour']
+    WHEN n = 1032 THEN ARRAY['day', 'hour']
+    WHEN n = 2048 THEN ARRAY['minute']
+    WHEN n = 3072 THEN ARRAY['hour', 'minute']
+    WHEN n = 3080 THEN ARRAY['day', 'minute']
+    WHEN n = 4096 THEN ARRAY['second']
+    WHEN n = 6144 THEN ARRAY['minute', 'second']
+    WHEN n = 7168 THEN ARRAY['hour', 'second']
+    WHEN n = 7176 THEN ARRAY['day', 'second']
+    WHEN n = 32767 THEN CAST(ARRAY[] AS text[])
   END"
 `;
 
 exports[`pretty: pretty/misc-8.sql 1`] = `
 "SELECT
-  CASE 
+  CASE
     WHEN n = 2
-      OR n = 3 THEN ARRAY['month', COALESCE(extra_label, 'unknown')] 
-    WHEN n IN (4, 5) THEN CASE 
-      WHEN is_leap_year THEN ARRAY['year', 'leap'] 
-      ELSE ARRAY['year'] 
-    END 
-    WHEN n = 6 THEN ARRAY['year', 'month', 'quarter'] 
-    WHEN n = 8 THEN ARRAY['day', 'week', compute_label(n)] 
-    WHEN n = 1024 THEN ARRAY['hour', format('%s-hour', extra_label)] 
+      OR n = 3 THEN ARRAY['month', COALESCE(extra_label, 'unknown')]
+    WHEN n IN (4, 5) THEN CASE
+      WHEN is_leap_year THEN ARRAY['year', 'leap']
+      ELSE ARRAY['year']
+    END
+    WHEN n = 6 THEN ARRAY['year', 'month', 'quarter']
+    WHEN n = 8 THEN ARRAY['day', 'week', compute_label(n)]
+    WHEN n = 1024 THEN ARRAY['hour', format('%s-hour', extra_label)]
     WHEN n = 1032
-      AND flag = true THEN ARRAY['day', 'hour', 'flagged'] 
-    WHEN n BETWEEN 2048 AND 2049 THEN ARRAY['minute', 'tick'] 
-    WHEN n = 3072 THEN ARRAY['hour', 'minute', current_setting('timezone')] 
-    WHEN n = 3080 THEN ARRAY['day', 'minute', to_char(now(), 'HH24:MI')] 
-    WHEN n IN (4096, 4097, 4098) THEN ARRAY['second', 'millisecond'] 
-    WHEN n = 6144 THEN ARRAY['minute', 'second', CASE 
-      WHEN use_micro = true THEN 'microsecond' 
-      ELSE 'none' 
-    END] 
+      AND flag = true THEN ARRAY['day', 'hour', 'flagged']
+    WHEN n BETWEEN 2048 AND 2049 THEN ARRAY['minute', 'tick']
+    WHEN n = 3072 THEN ARRAY['hour', 'minute', current_setting('timezone')]
+    WHEN n = 3080 THEN ARRAY['day', 'minute', to_char(now(), 'HH24:MI')]
+    WHEN n IN (4096, 4097, 4098) THEN ARRAY['second', 'millisecond']
+    WHEN n = 6144 THEN ARRAY['minute', 'second', CASE
+      WHEN use_micro = true THEN 'microsecond'
+      ELSE 'none'
+    END]
     WHEN n = 7168
       OR (n > 7170
-      AND n < 7180) THEN ARRAY['hour', 'second', 'buffered'] 
-    WHEN n = 7176 THEN ARRAY['day', 'second', extra_info::text] 
-    WHEN n = 32767 THEN CAST(ARRAY[] AS text[]) 
-    ELSE ARRAY['undefined', 'unknown', 'fallback'] 
+      AND n < 7180) THEN ARRAY['hour', 'second', 'buffered']
+    WHEN n = 7176 THEN ARRAY['day', 'second', extra_info::text]
+    WHEN n = 32767 THEN CAST(ARRAY[] AS text[])
+    ELSE ARRAY['undefined', 'unknown', 'fallback']
   END"
 `;
 
 exports[`pretty: pretty/misc-9.sql 1`] = `
 "SELECT
   user_id,
-  CASE 
+  CASE
     WHEN EXISTS (SELECT 1
     FROM logins
     WHERE
       logins.user_id = users.user_id
-      AND success = false) THEN 'risky' 
-    ELSE 'safe' 
+      AND success = false) THEN 'risky'
+    ELSE 'safe'
   END AS risk_status
 FROM users"
 `;
@@ -245,19 +245,19 @@ exports[`pretty: pretty/misc-10.sql 1`] = `
 "SELECT *
 FROM orders
 WHERE
-  status = (CASE 
-  WHEN shipped_at IS NOT NULL THEN 'shipped' 
-  WHEN canceled_at IS NOT NULL THEN 'canceled' 
-  ELSE 'processing' 
+  status = (CASE
+  WHEN shipped_at IS NOT NULL THEN 'shipped'
+  WHEN canceled_at IS NOT NULL THEN 'canceled'
+  ELSE 'processing'
 END)"
 `;
 
 exports[`pretty: pretty/misc-11.sql 1`] = `
 "SELECT *
 FROM users AS u, LATERAL ( SELECT
-  CASE 
-    WHEN u.is_admin THEN 'admin_dashboard' 
-    ELSE 'user_dashboard' 
+  CASE
+    WHEN u.is_admin THEN 'admin_dashboard'
+    ELSE 'user_dashboard'
   END AS dashboard_view ) AS derived"
 `;
 
@@ -265,9 +265,9 @@ exports[`pretty: pretty/misc-12.sql 1`] = `
 "SELECT
   id,
   (SELECT
-    CASE 
-      WHEN count(*) > 5 THEN 'frequent' 
-      ELSE 'occasional' 
+    CASE
+      WHEN count(*) > 5 THEN 'frequent'
+      ELSE 'occasional'
     END
   FROM purchases AS p
   WHERE
@@ -278,9 +278,9 @@ FROM users AS u"
 exports[`pretty: pretty/misc-13.sql 1`] = `
 "SELECT
   id,
-  CASE 
-    WHEN rank() OVER (ORDER BY score DESC) = 1 THEN 'top' 
-    ELSE 'normal' 
+  CASE
+    WHEN rank() OVER (ORDER BY score DESC) = 1 THEN 'top'
+    ELSE 'normal'
   END AS tier
 FROM players"
 `;
