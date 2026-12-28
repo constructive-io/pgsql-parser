@@ -259,3 +259,25 @@ describe('QuoteUtils.quoteTypeDottedName', () => {
     expect(QuoteUtils.quoteTypeDottedName([])).toBe('');
   });
 });
+
+describe('QuoteUtils.keywordOrIdentifier', () => {
+  it('uppercases a word that needs no quoting', () => {
+    expect(QuoteUtils.keywordOrIdentifier('main')).toBe('MAIN');
+    expect(QuoteUtils.keywordOrIdentifier('usage')).toBe('USAGE');
+  });
+
+  it('uppercases a listed keyword that would otherwise be quoted', () => {
+    expect(QuoteUtils.keywordOrIdentifier('select', ['select'])).toBe('SELECT');
+    expect(QuoteUtils.keywordOrIdentifier('alter system', ['alter system'])).toBe('ALTER SYSTEM');
+  });
+
+  it('quotes a reserved word that is not listed', () => {
+    expect(QuoteUtils.keywordOrIdentifier('select')).toBe('"select"');
+  });
+
+  it('quotes names with uppercase letters, spaces, or quotes', () => {
+    expect(QuoteUtils.keywordOrIdentifier('Main')).toBe('"Main"');
+    expect(QuoteUtils.keywordOrIdentifier('a, b')).toBe('"a, b"');
+    expect(QuoteUtils.keywordOrIdentifier('a"b', ['a'])).toBe('"a""b"');
+  });
+});
