@@ -1,18 +1,22 @@
 import { Deparser } from '../../src/deparser';
-import { visitedNodeTags } from '../../src/visitors/node-tags';
+import { legacyNodeTags, visitedNodeTags } from '../../src/visitors/node-tags';
 
 const column = (name: string): any => ({ ColumnRef: { fields: [{ String: { sval: name } }] } });
 
 describe('node dispatch', () => {
   it('has a visitor for every listed node type', () => {
     const deparser: any = new Deparser([]);
-    for (const tag of visitedNodeTags) {
+    for (const tag of [...visitedNodeTags, ...legacyNodeTags]) {
       expect(typeof deparser[tag]).toBe('function');
     }
   });
 
   it('deparses a node by its type key', () => {
     expect(Deparser.deparse(column('a'))).toBe('a');
+  });
+
+  it('deparses the Null node of older versions', () => {
+    expect(Deparser.deparse({ Null: {} } as any)).toBe('NULL');
   });
 
   it('skips empty nodes', () => {

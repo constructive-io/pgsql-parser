@@ -3211,6 +3211,10 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  Null(_node: object, _context: DeparserContext): string {
+    return 'NULL';
+  }
+
   private appendIndexConstraintOptions(node: t.Constraint, output: string[], context: DeparserContext): void {
     if (node.indexname) {
       output.push('USING INDEX', QuoteUtils.quoteIdentifier(node.indexname));

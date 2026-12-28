@@ -71,10 +71,16 @@ const unvisitedNodeTags = [
   'WithCheckOption',
 ] as const;
 
+// Node types removed from @pgsql/types that trees upgraded from older versions still contain
+export const legacyNodeTags = ['Null'] as const;
+
 export type VisitedNodeTag = typeof visitedNodeTags[number];
+export type LegacyNodeTag = typeof legacyNodeTags[number];
 
 export type NodeVisitors = {
   [K in VisitedNodeTag]: (node: NodeData<K>, context: DeparserContext) => string;
+} & {
+  [K in LegacyNodeTag]: (node: object, context: DeparserContext) => string;
 };
 
 // Fails to compile when @pgsql/types has a node type that is in neither list
@@ -82,8 +88,8 @@ type UnlistedNodeTag = Exclude<NodeTag, VisitedNodeTag | typeof unvisitedNodeTag
 const allNodeTagsListed: [UnlistedNodeTag] extends [never] ? true : UnlistedNodeTag = true;
 void allNodeTagsListed;
 
-const visitedNodeTagSet: ReadonlySet<string> = new Set(visitedNodeTags);
+const visitedNodeTagSet: ReadonlySet<string> = new Set([...visitedNodeTags, ...legacyNodeTags]);
 
-export function isVisitedNodeTag(tag: string): tag is VisitedNodeTag {
+export function isVisitedNodeTag(tag: string): tag is VisitedNodeTag | LegacyNodeTag {
   return visitedNodeTagSet.has(tag);
 }
