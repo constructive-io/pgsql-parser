@@ -1,0 +1,989 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`object type keywords OBJECT_ACCESS_METHOD in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON ACCESS METHOD x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_ACCESS_METHOD",
+  "drop": "DROP ACCESS METHOD x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER ACCESS METHOD x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_ACCESS_METHOD",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_ACCESS_METHOD",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_ACCESS_METHOD",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_ACCESS_METHOD",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_ACCESS_METHOD",
+  "securityLabel": "SECURITY LABEL ON ACCESS METHOD x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_AGGREGATE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON AGGREGATE x IS 'c'",
+  "define": "CREATE AGGREGATE s.x (a = 'b')",
+  "drop": "DROP AGGREGATE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER AGGREGATE x OWNER TO r",
+  "rename object": "ALTER AGGREGATE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER AGGREGATE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER AGGREGATE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER AGGREGATE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER AGGREGATE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON AGGREGATE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_AMOP in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON OPERATOR CLASS x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_AMOP",
+  "drop": "DROP OPERATOR CLASS x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER OPERATOR CLASS x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMOP",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMOP",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMOP",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMOP",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMOP",
+  "securityLabel": "SECURITY LABEL ON OPERATOR CLASS x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_AMPROC in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON OPERATOR CLASS x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_AMPROC",
+  "drop": "DROP OPERATOR CLASS x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER OPERATOR CLASS x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMPROC",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMPROC",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMPROC",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMPROC",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_AMPROC",
+  "securityLabel": "SECURITY LABEL ON OPERATOR CLASS x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_ATTRIBUTE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON ATTRIBUTE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_ATTRIBUTE",
+  "drop": "DROP ATTRIBUTE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER ATTRIBUTE x OWNER TO r",
+  "rename object": "ALTER TABLE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TABLE t RENAME ATTRIBUTE a TO b",
+  "rename on OBJECT_TABLE": "ALTER TABLE t RENAME ATTRIBUTE a TO b",
+  "rename on OBJECT_TYPE": "ALTER TYPE t RENAME ATTRIBUTE a TO b",
+  "rename on OBJECT_VIEW": "ALTER TABLE t RENAME ATTRIBUTE a TO b",
+  "securityLabel": "SECURITY LABEL ON ATTRIBUTE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_CAST in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON CAST x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_CAST",
+  "drop": "DROP CAST x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER CAST x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_CAST",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_CAST",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_CAST",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_CAST",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_CAST",
+  "securityLabel": "SECURITY LABEL ON CAST x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_COLLATION in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON COLLATION x IS 'c'",
+  "define": "CREATE COLLATION s.x (a = 'b')",
+  "drop": "DROP COLLATION x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER COLLATION x OWNER TO r",
+  "rename object": "ALTER COLLATION x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER COLLATION t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER COLLATION t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER COLLATION t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER COLLATION t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON COLLATION x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_COLUMN in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON COLUMN x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_COLUMN",
+  "drop": "throws Error deparsing DropStmt: Unsupported DROP object type: OBJECT_COLUMN",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER COLUMN x OWNER TO r",
+  "rename object": "ALTER TABLE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER FOREIGN TABLE t RENAME COLUMN a TO b",
+  "rename on OBJECT_TABLE": "ALTER TABLE t RENAME COLUMN a TO b",
+  "rename on OBJECT_TYPE": "ALTER TABLE t RENAME COLUMN a TO b",
+  "rename on OBJECT_VIEW": "ALTER VIEW t RENAME COLUMN a TO b",
+  "securityLabel": "SECURITY LABEL ON COLUMN x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_CONVERSION in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON CONVERSION x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_CONVERSION",
+  "drop": "DROP CONVERSION x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER CONVERSION x OWNER TO r",
+  "rename object": "ALTER CONVERSION x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER CONVERSION t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER CONVERSION t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER CONVERSION t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER CONVERSION t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON CONVERSION x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_DATABASE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON DATABASE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_DATABASE",
+  "drop": "DROP DATABASE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON DATABASE x TO r",
+  "owner": "ALTER DATABASE x OWNER TO r",
+  "rename object": "ALTER DATABASE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER DATABASE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER DATABASE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER DATABASE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER DATABASE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON DATABASE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_DEFACL in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON DEFAULT PRIVILEGES x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_DEFACL",
+  "drop": "DROP DEFAULT PRIVILEGES x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER DEFAULT PRIVILEGES x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFACL",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFACL",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFACL",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFACL",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFACL",
+  "securityLabel": "SECURITY LABEL ON DEFAULT PRIVILEGES x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_DEFAULT in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON DEFAULT x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_DEFAULT",
+  "drop": "DROP DEFAULT x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER DEFAULT x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFAULT",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFAULT",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFAULT",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFAULT",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_DEFAULT",
+  "securityLabel": "SECURITY LABEL ON DEFAULT x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_DOMAIN in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON DOMAIN x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_DOMAIN",
+  "drop": "DROP DOMAIN x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON DOMAIN x TO r",
+  "owner": "ALTER DOMAIN x OWNER TO r",
+  "rename object": "ALTER DOMAIN x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER DOMAIN t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER DOMAIN t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER DOMAIN t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER DOMAIN t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON DOMAIN x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_DOMCONSTRAINT in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON CONSTRAINT x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_DOMCONSTRAINT",
+  "drop": "throws Error deparsing DropStmt: Unsupported DROP object type: OBJECT_DOMCONSTRAINT",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER DOMAIN x OWNER TO r",
+  "rename object": "ALTER DOMAIN x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER DOMAIN t RENAME CONSTRAINT a TO b",
+  "rename on OBJECT_TABLE": "ALTER DOMAIN t RENAME CONSTRAINT a TO b",
+  "rename on OBJECT_TYPE": "ALTER DOMAIN t RENAME CONSTRAINT a TO b",
+  "rename on OBJECT_VIEW": "ALTER DOMAIN t RENAME CONSTRAINT a TO b",
+  "securityLabel": "SECURITY LABEL ON DOMAIN x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_EVENT_TRIGGER in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON EVENT TRIGGER x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_EVENT_TRIGGER",
+  "drop": "DROP EVENT TRIGGER x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER EVENT TRIGGER x OWNER TO r",
+  "rename object": "ALTER EVENT TRIGGER x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER EVENT TRIGGER t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER EVENT TRIGGER t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER EVENT TRIGGER t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER EVENT TRIGGER t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON EVENT TRIGGER x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_EXTENSION in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON EXTENSION x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_EXTENSION",
+  "drop": "DROP EXTENSION x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER EXTENSION x OWNER TO r",
+  "rename object": "ALTER EXTENSION x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER EXTENSION t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER EXTENSION t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER EXTENSION t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER EXTENSION t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON EXTENSION x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_FDW in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON FOREIGN DATA WRAPPER x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_FDW",
+  "drop": "DROP FOREIGN DATA WRAPPER x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON FOREIGN DATA WRAPPER x TO r",
+  "owner": "ALTER FOREIGN DATA WRAPPER x OWNER TO r",
+  "rename object": "ALTER FOREIGN DATA WRAPPER x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER FOREIGN DATA WRAPPER t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER FOREIGN DATA WRAPPER t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER FOREIGN DATA WRAPPER t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER FOREIGN DATA WRAPPER t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON FOREIGN DATA WRAPPER x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_FOREIGN_SERVER in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON SERVER x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_FOREIGN_SERVER",
+  "drop": "DROP SERVER x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON FOREIGN SERVER x TO r",
+  "owner": "ALTER SERVER x OWNER TO r",
+  "rename object": "ALTER SERVER x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER SERVER t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER SERVER t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER SERVER t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER SERVER t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON SERVER x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_FOREIGN_TABLE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER FOREIGN TABLE t",
+  "comment": "COMMENT ON FOREIGN TABLE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_FOREIGN_TABLE",
+  "drop": "DROP FOREIGN TABLE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER FOREIGN TABLE x OWNER TO r",
+  "rename object": "ALTER FOREIGN TABLE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER FOREIGN TABLE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER FOREIGN TABLE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER FOREIGN TABLE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER FOREIGN TABLE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON FOREIGN TABLE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_FUNCTION in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON FUNCTION x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_FUNCTION",
+  "drop": "DROP FUNCTION x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL FUNCTIONS IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON FUNCTIONS x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON FUNCTION x TO r",
+  "owner": "ALTER FUNCTION x OWNER TO r",
+  "rename object": "ALTER FUNCTION x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER FUNCTION t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER FUNCTION t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER FUNCTION t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER FUNCTION t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON FUNCTION x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_INDEX in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER INDEX t",
+  "comment": "COMMENT ON INDEX x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_INDEX",
+  "drop": "DROP INDEX x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER INDEX x OWNER TO r",
+  "rename object": "ALTER INDEX x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER INDEX t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER INDEX t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER INDEX t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER INDEX t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON INDEX x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_LANGUAGE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON LANGUAGE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_LANGUAGE",
+  "drop": "DROP LANGUAGE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON LANGUAGE x TO r",
+  "owner": "ALTER LANGUAGE x OWNER TO r",
+  "rename object": "ALTER LANGUAGE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER LANGUAGE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER LANGUAGE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER LANGUAGE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER LANGUAGE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON LANGUAGE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_LARGEOBJECT in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON LARGE OBJECT x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_LARGEOBJECT",
+  "drop": "DROP LARGE OBJECT x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON LARGE OBJECT x TO r",
+  "owner": "ALTER LARGE OBJECT x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_LARGEOBJECT",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_LARGEOBJECT",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_LARGEOBJECT",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_LARGEOBJECT",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_LARGEOBJECT",
+  "securityLabel": "SECURITY LABEL ON LARGE OBJECT x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_MATVIEW in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER MATERIALIZED VIEW t",
+  "comment": "COMMENT ON MATERIALIZED VIEW x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_MATVIEW",
+  "drop": "DROP MATERIALIZED VIEW x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER MATERIALIZED VIEW x OWNER TO r",
+  "rename object": "ALTER MATERIALIZED VIEW x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER MATERIALIZED VIEW t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER MATERIALIZED VIEW t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER MATERIALIZED VIEW t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER MATERIALIZED VIEW t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON MATERIALIZED VIEW x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_OPCLASS in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON OPERATOR CLASS x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_OPCLASS",
+  "drop": "DROP OPERATOR CLASS x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER OPERATOR CLASS x OWNER TO r",
+  "rename object": "ALTER OPERATOR CLASS x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER OPERATOR CLASS t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER OPERATOR CLASS t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER OPERATOR CLASS t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER OPERATOR CLASS t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON OPERATOR CLASS x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_OPERATOR in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON OPERATOR x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Invalid operator name",
+  "drop": "DROP OPERATOR x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER OPERATOR x OWNER TO r",
+  "rename object": "ALTER OPERATOR x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER OPERATOR t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER OPERATOR t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER OPERATOR t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER OPERATOR t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON OPERATOR x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_OPFAMILY in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON OPERATOR FAMILY x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_OPFAMILY",
+  "drop": "DROP OPERATOR FAMILY x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER OPERATOR FAMILY x OWNER TO r",
+  "rename object": "ALTER OPERATOR FAMILY x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER OPERATOR FAMILY t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER OPERATOR FAMILY t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER OPERATOR FAMILY t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER OPERATOR FAMILY t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON OPERATOR FAMILY x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_PARAMETER_ACL in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON PARAMETER x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_PARAMETER_ACL",
+  "drop": "DROP PARAMETER x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON PARAMETER x TO r",
+  "owner": "ALTER PARAMETER x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PARAMETER_ACL",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PARAMETER_ACL",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PARAMETER_ACL",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PARAMETER_ACL",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PARAMETER_ACL",
+  "securityLabel": "SECURITY LABEL ON PARAMETER x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_POLICY in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON POLICY x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_POLICY",
+  "drop": "DROP POLICY",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER POLICY x OWNER TO r",
+  "rename object": "ALTER POLICY x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER POLICY a ON t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER POLICY a ON t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER POLICY a ON t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER POLICY a ON t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON POLICY x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_PROCEDURE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON PROCEDURE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_PROCEDURE",
+  "drop": "DROP PROCEDURE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL PROCEDURES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON PROCEDURES x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON PROCEDURE x TO r",
+  "owner": "ALTER PROCEDURE x OWNER TO r",
+  "rename object": "ALTER PROCEDURE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER PROCEDURE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER PROCEDURE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER PROCEDURE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER PROCEDURE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON PROCEDURE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_PUBLICATION in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON PUBLICATION x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_PUBLICATION",
+  "drop": "DROP PUBLICATION x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER PUBLICATION x OWNER TO r",
+  "rename object": "ALTER PUBLICATION x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER PUBLICATION t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER PUBLICATION t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER PUBLICATION t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER PUBLICATION t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON PUBLICATION x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_PUBLICATION_NAMESPACE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON PUBLICATION x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_PUBLICATION_NAMESPACE",
+  "drop": "DROP PUBLICATION x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER PUBLICATION x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_NAMESPACE",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_NAMESPACE",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_NAMESPACE",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_NAMESPACE",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_NAMESPACE",
+  "securityLabel": "SECURITY LABEL ON PUBLICATION x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_PUBLICATION_REL in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON PUBLICATION x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_PUBLICATION_REL",
+  "drop": "DROP PUBLICATION x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER PUBLICATION x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_REL",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_REL",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_REL",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_REL",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_PUBLICATION_REL",
+  "securityLabel": "SECURITY LABEL ON PUBLICATION x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_ROLE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON ROLE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_ROLE",
+  "drop": "DROP ROLE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER ROLE x OWNER TO r",
+  "rename object": "ALTER ROLE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER ROLE t a RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER ROLE t a RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER ROLE t a RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER ROLE t a RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON ROLE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_ROUTINE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON ROUTINE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_ROUTINE",
+  "drop": "DROP ROUTINE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL ROUTINES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON ROUTINES x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER ROUTINE x OWNER TO r",
+  "rename object": "ALTER ROUTINE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER ROUTINE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER ROUTINE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER ROUTINE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER ROUTINE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON ROUTINE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_RULE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON RULE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_RULE",
+  "drop": "DROP RULE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER RULE x OWNER TO r",
+  "rename object": "ALTER RULE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER RULE a ON t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER RULE a ON t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER RULE a ON t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER RULE a ON t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON RULE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_SCHEMA in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON SCHEMA x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_SCHEMA",
+  "drop": "DROP SCHEMA x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON SCHEMAS x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON SCHEMA x TO r",
+  "owner": "ALTER SCHEMA x OWNER TO r",
+  "rename object": "ALTER SCHEMA x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER SCHEMA t a RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER SCHEMA t a RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER SCHEMA t a RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER SCHEMA t a RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON SCHEMA x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_SEQUENCE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER SEQUENCE t",
+  "comment": "COMMENT ON SEQUENCE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_SEQUENCE",
+  "drop": "DROP SEQUENCE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL SEQUENCES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON SEQUENCES x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON SEQUENCE x TO r",
+  "owner": "ALTER SEQUENCE x OWNER TO r",
+  "rename object": "ALTER SEQUENCE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER SEQUENCE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER SEQUENCE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER SEQUENCE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER SEQUENCE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON SEQUENCE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_STATISTIC_EXT in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON STATISTICS x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_STATISTIC_EXT",
+  "drop": "DROP STATISTICS x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER STATISTICS x OWNER TO r",
+  "rename object": "ALTER STATISTICS x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER STATISTICS t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER STATISTICS t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER STATISTICS t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER STATISTICS t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON STATISTICS x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_SUBSCRIPTION in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON SUBSCRIPTION x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_SUBSCRIPTION",
+  "drop": "DROP SUBSCRIPTION x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER SUBSCRIPTION x OWNER TO r",
+  "rename object": "ALTER SUBSCRIPTION x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER SUBSCRIPTION t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER SUBSCRIPTION t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER SUBSCRIPTION t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER SUBSCRIPTION t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON SUBSCRIPTION x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TABCONSTRAINT in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON CONSTRAINT x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_TABCONSTRAINT",
+  "drop": "DROP CONSTRAINT x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER CONSTRAINT x OWNER TO r",
+  "rename object": "ALTER TABLE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TABLE t RENAME CONSTRAINT a TO b",
+  "rename on OBJECT_TABLE": "ALTER TABLE t RENAME CONSTRAINT a TO b",
+  "rename on OBJECT_TYPE": "ALTER TABLE t RENAME CONSTRAINT a TO b",
+  "rename on OBJECT_VIEW": "ALTER TABLE t RENAME CONSTRAINT a TO b",
+  "securityLabel": "SECURITY LABEL ON CONSTRAINT x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TABLE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON TABLE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_TABLE",
+  "drop": "DROP TABLE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON TABLES x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER TABLE x OWNER TO r",
+  "rename object": "ALTER TABLE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TABLE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER TABLE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER TABLE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER TABLE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON TABLE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TABLESPACE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON TABLESPACE x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_TABLESPACE",
+  "drop": "DROP TABLESPACE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER TABLESPACE x OWNER TO r",
+  "rename object": "ALTER TABLESPACE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TABLESPACE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER TABLESPACE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER TABLESPACE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER TABLESPACE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON TABLESPACE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TRANSFORM in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON TRANSFORM x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_TRANSFORM",
+  "drop": "DROP TRANSFORM x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER TRANSFORM x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_TRANSFORM",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_TRANSFORM",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_TRANSFORM",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_TRANSFORM",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_TRANSFORM",
+  "securityLabel": "SECURITY LABEL ON TRANSFORM x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TRIGGER in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON TRIGGER x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_TRIGGER",
+  "drop": "DROP TRIGGER x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER TRIGGER x OWNER TO r",
+  "rename object": "ALTER TRIGGER x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TRIGGER a ON t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER TRIGGER a ON t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER TRIGGER a ON t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER TRIGGER a ON t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON TRIGGER x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TSCONFIGURATION in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON TEXT SEARCH CONFIGURATION x IS 'c'",
+  "define": "CREATE TEXT SEARCH CONFIGURATION s.x ( a = b )",
+  "drop": "DROP TEXT SEARCH CONFIGURATION x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER TEXT SEARCH CONFIGURATION x OWNER TO r",
+  "rename object": "ALTER TEXT SEARCH CONFIGURATION x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TEXT SEARCH CONFIGURATION t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER TEXT SEARCH CONFIGURATION t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER TEXT SEARCH CONFIGURATION t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER TEXT SEARCH CONFIGURATION t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON TEXT SEARCH CONFIGURATION x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TSDICTIONARY in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON TEXT SEARCH DICTIONARY x IS 'c'",
+  "define": "CREATE TEXT SEARCH DICTIONARY s.x ( a = b )",
+  "drop": "DROP TEXT SEARCH DICTIONARY x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER TEXT SEARCH DICTIONARY x OWNER TO r",
+  "rename object": "ALTER TEXT SEARCH DICTIONARY x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TEXT SEARCH DICTIONARY t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER TEXT SEARCH DICTIONARY t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER TEXT SEARCH DICTIONARY t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER TEXT SEARCH DICTIONARY t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON TEXT SEARCH DICTIONARY x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TSPARSER in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON TEXT SEARCH PARSER x IS 'c'",
+  "define": "CREATE TEXT SEARCH PARSER s.x ( a = b )",
+  "drop": "DROP TEXT SEARCH PARSER x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER TEXT SEARCH PARSER x OWNER TO r",
+  "rename object": "ALTER TEXT SEARCH PARSER x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TEXT SEARCH PARSER t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER TEXT SEARCH PARSER t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER TEXT SEARCH PARSER t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER TEXT SEARCH PARSER t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON TEXT SEARCH PARSER x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TSTEMPLATE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON TEXT SEARCH TEMPLATE x IS 'c'",
+  "define": "CREATE TEXT SEARCH TEMPLATE s.x ( a = b )",
+  "drop": "DROP TEXT SEARCH TEMPLATE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER TEXT SEARCH TEMPLATE x OWNER TO r",
+  "rename object": "ALTER TEXT SEARCH TEMPLATE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TEXT SEARCH TEMPLATE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER TEXT SEARCH TEMPLATE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER TEXT SEARCH TEMPLATE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER TEXT SEARCH TEMPLATE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON TEXT SEARCH TEMPLATE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_TYPE in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TYPE t",
+  "comment": "COMMENT ON TYPE x IS 'c'",
+  "define": "CREATE TYPE s.x (a = 'b')",
+  "drop": "DROP TYPE x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TYPES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON TYPES x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON TYPE x TO r",
+  "owner": "ALTER TYPE x OWNER TO r",
+  "rename object": "ALTER TYPE x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER TYPE t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER TYPE t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER TYPE t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER TYPE t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON TYPE x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_USER_MAPPING in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER TABLE t",
+  "comment": "COMMENT ON USER MAPPING x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_USER_MAPPING",
+  "drop": "DROP USER MAPPING x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER USER MAPPING x OWNER TO r",
+  "rename object": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_USER_MAPPING",
+  "rename on OBJECT_FOREIGN_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_USER_MAPPING",
+  "rename on OBJECT_TABLE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_USER_MAPPING",
+  "rename on OBJECT_TYPE": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_USER_MAPPING",
+  "rename on OBJECT_VIEW": "throws Error deparsing RenameStmt: Unsupported RenameStmt renameType: OBJECT_USER_MAPPING",
+  "securityLabel": "SECURITY LABEL ON USER MAPPING x IS 'l'",
+}
+`;
+
+exports[`object type keywords OBJECT_VIEW in every statement that names an object type 1`] = `
+{
+  "alterTable": "ALTER VIEW t",
+  "comment": "COMMENT ON VIEW x IS 'c'",
+  "define": "throws Error deparsing DefineStmt: Unsupported DefineStmt kind: OBJECT_VIEW",
+  "drop": "DROP VIEW x",
+  "grant ACL_TARGET_ALL_IN_SCHEMA": "GRANT SELECT ON ALL TABLES IN SCHEMA x TO r",
+  "grant ACL_TARGET_DEFAULTS": "GRANT SELECT ON x TO r",
+  "grant ACL_TARGET_OBJECT": "GRANT SELECT ON x TO r",
+  "owner": "ALTER VIEW x OWNER TO r",
+  "rename object": "ALTER VIEW x RENAME TO b",
+  "rename on OBJECT_FOREIGN_TABLE": "ALTER VIEW t RENAME TO b",
+  "rename on OBJECT_TABLE": "ALTER VIEW t RENAME TO b",
+  "rename on OBJECT_TYPE": "ALTER VIEW t RENAME TO b",
+  "rename on OBJECT_VIEW": "ALTER VIEW t RENAME TO b",
+  "securityLabel": "SECURITY LABEL ON VIEW x IS 'l'",
+}
+`;
