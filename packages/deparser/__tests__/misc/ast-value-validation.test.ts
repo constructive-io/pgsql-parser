@@ -42,6 +42,14 @@ describe('AST option names', () => {
     expect(deparseSync(parseSync(sql))).toContain(expected);
     expectRejected(sql, 'defname', option, 'unrecognized "Xy');
   });
+
+  it.each(['LOGGED', 'UNLOGGED'])('preserves identity sequence option %s', option => {
+    const create = `CREATE TABLE t (id int GENERATED ALWAYS AS IDENTITY (${option}))`;
+    const alter = `ALTER TABLE t ALTER COLUMN id SET ${option}`;
+
+    expect(deparseSync(parseSync(create), { pretty: false })).toContain(`AS IDENTITY (${option})`);
+    expect(deparseSync(parseSync(alter), { pretty: false })).toContain(`ALTER COLUMN id SET ${option}`);
+  });
 });
 
 describe('AST keyword values', () => {

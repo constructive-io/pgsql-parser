@@ -6,7 +6,10 @@ import { ListUtils } from './utils/list-utils';
 import { SqlFormatter } from './utils/sql-formatter';
 import { DeparserContext, DeparserVisitor } from './visitors/base';
 
-const sequenceOptionNames = ['as', 'cache', 'cycle', 'increment', 'maxvalue', 'minvalue', 'owned_by', 'restart', 'sequence_name', 'start'];
+const sequenceOptionNames = [
+  'as', 'cache', 'cycle', 'increment', 'logged', 'maxvalue', 'minvalue',
+  'owned_by', 'restart', 'sequence_name', 'start', 'unlogged',
+];
 const roleOptionNames = [
   'addroleto', 'adminmembers', 'bypassrls', 'canlogin', 'connectionlimit', 'createdb', 'createrole',
   'inherit', 'isreplication', 'password', 'rolemembers', 'superuser', 'sysid', 'validUntil',
@@ -2997,6 +3000,8 @@ export class Deparser implements DeparserVisitor {
               } else if (defElem.defname === 'cycle') {
                 const argValue = defElem.arg ? this.visit(defElem.arg, context) : '';
                 return argValue === 'true' ? 'CYCLE' : 'NO CYCLE';
+              } else if (defElem.defname === 'logged' || defElem.defname === 'unlogged') {
+                return defElem.defname === 'logged' ? 'LOGGED' : 'UNLOGGED';
               }
               const argValue = defElem.arg ? this.visit(defElem.arg, context) : '';
               // deparser-quoting-allow -- Identity sequence option names are grammar keywords.
