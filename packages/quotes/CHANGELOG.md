@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.2.8](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Fquotes%4018.2.7...%40pgsql%2Fquotes%4018.2.8) (2026-12-28)
+
+### Bug Fixes
+
+- **deparser:** quote remaining unquoted identifier positions ([#417](https://github.com/constructive-io/pgsql-parser/issues/417)) ([d051272](https://github.com/constructive-io/pgsql-parser/commit/d0512721d9bb84d525b3a0b115d4e5b81c1a7057))
+
 ## [18.2.7](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Fquotes%4018.2.6...%40pgsql%2Fquotes%4018.2.7) (2026-12-11)
 
 ### Bug Fixes
