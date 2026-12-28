@@ -2030,14 +2030,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     if (node.colnames) {
       const colnames = ListUtils.unwrapList(node.colnames);
-      const quotedColnames = colnames.map(col => {
-        const colStr = this.deparse(col, context);
-        // Check if already quoted to avoid double-quoting
-        if (colStr.startsWith('"') && colStr.endsWith('"')) {
-          return colStr;
-        }
-        return this.quoteIfNeeded(colStr);
-      });
+      const quotedColnames = colnames.map(col => this.quoteIfNeeded(col.String.sval || ''));
       output.push('AS', this.quoteIfNeeded(name) + context.parens(quotedColnames.join(', ')));
     } else {
       output.push('AS', this.quoteIfNeeded(name));
@@ -2715,7 +2708,29 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   }
 
   Constraint(node: t.Constraint, context: DeparserContext): string {
+    const output = this.constraintParts(node, context).parts;
+
+    if (context.isPretty() && node.contype === 'CONSTR_FOREIGN') {
+      let result = '';
+      for (let i = 0; i < output.length; i++) {
+        if (output[i].startsWith('\n')) {
+          result += output[i];
+        } else {
+          if (i > 0 && !output[i-1].startsWith('\n')) {
+            result += ' ';
+          }
+          result += output[i];
+        }
+      }
+      return result;
+    }
+    return output.join(' ');
+  }
+
+  // actionsStart is the index in parts of the first ON UPDATE / ON DELETE clause of a foreign key.
+  private constraintParts(node: t.Constraint, context: DeparserContext): { parts: string[]; actionsStart: number } {
     const output: string[] = [];
+    let actionsStart = -1;
 
     // Handle constraint name if present
     if (node.conname && (node.contype === 'CONSTR_CHECK' || node.contype === 'CONSTR_UNIQUE' || node.contype === 'CONSTR_PRIMARY' || node.contype === 'CONSTR_FOREIGN' || node.contype === 'CONSTR_NOTNULL' || node.contype === 'CONSTR_EXCLUSION')) {
@@ -2933,6 +2948,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
           output.push(matchClause);
         }
       }
+      actionsStart = output.length;
       const updateAction = keywordFor(node.fk_upd_action || 'a', foreignKeyActionKeywords, 'foreign key action');
       if (updateAction) {
         const updateClause = `ON UPDATE ${updateAction}`;
@@ -3053,25 +3069,37 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
     }
 
-    if (context.isPretty() && node.contype === 'CONSTR_FOREIGN') {
-      let result = '';
-      for (let i = 0; i < output.length; i++) {
-        if (output[i].startsWith('\n')) {
-          result += output[i];
-        } else {
-          if (i > 0 && !output[i-1].startsWith('\n')) {
-            result += ' ';
-          }
-          result += output[i];
-        }
-      }
-      return result;
-    }
-    return output.join(' ');
+    return { parts: output, actionsStart };
   }
 
   Null(_node: object, _context: DeparserContext): string {
     return 'NULL';
+  }
+
+  // A column-level UNIQUE with nothing after the keyword.
+  private isBareUniqueConstraint(node: Node): boolean {
+    const constraint = (node as { Constraint?: t.Constraint }).Constraint;
+    return constraint?.contype === 'CONSTR_UNIQUE'
+      && !constraint.conname
+      && !constraint.nulls_not_distinct
+      && !constraint.keys?.length
+      && !constraint.indexname
+      && !constraint.including?.length
+      && !constraint.options?.length
+      && !constraint.indexspace
+      && constraint.deferrable === undefined
+      && !constraint.initdeferred;
+  }
+
+  // A column-level REFERENCES t (cols) ON DELETE CASCADE with no MATCH, ON UPDATE or DEFERRABLE clause.
+  private isCascadingColumnReference(node: Node): node is { Constraint: t.Constraint } {
+    const constraint = (node as { Constraint?: t.Constraint }).Constraint;
+    return constraint?.contype === 'CONSTR_FOREIGN'
+      && !!constraint.pk_attrs?.length
+      && (constraint.fk_matchtype || 's') === 's'
+      && (constraint.fk_upd_action || 'a') === 'a'
+      && constraint.fk_del_action === 'c'
+      && constraint.deferrable === undefined;
   }
 
   private appendIndexConstraintOptions(node: t.Constraint, output: string[], context: DeparserContext): void {
@@ -3197,6 +3225,18 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
       return `SET ${this.visit(item, seqContext)}`;
     }).join(' ');
+  }
+
+  private transactionFlag(arg: Node | undefined): boolean {
+    if (!arg) {
+      return false;
+    }
+    const data = this.getNodeData(arg);
+    if (data.ival !== undefined) {
+      return (typeof data.ival === 'object' ? data.ival.ival : data.ival) === 1;
+    }
+    const value = this.stringValue(arg);
+    return typeof value === 'string' && (value.toLowerCase() === 'on' || value.toLowerCase() === 'true');
   }
 
   private stringValue(node: Node): unknown {
@@ -4129,41 +4169,11 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         if (option.DefElem) {
           const defElem = option.DefElem;
           if (defElem.defname === 'transaction_read_only') {
-            // Handle both A_Const with ival (integer) and sval (string) values
-            let boolValue = false;
-            if (defElem.arg) {
-              const nodeData = this.getNodeData(defElem.arg);
-              if (nodeData.ival !== undefined) {
-                // Handle nested ival structure: { ival: { ival: 1 } }
-                const ivalValue = typeof nodeData.ival === 'object' ? nodeData.ival.ival : nodeData.ival;
-                boolValue = ivalValue === 1;
-              } else if (nodeData.sval !== undefined) {
-                // Handle nested sval structure: { sval: { sval: "value" } }
-                const svalValue = typeof nodeData.sval === 'object' ? nodeData.sval.sval : nodeData.sval;
-                const stringValue = svalValue.replace(/'/g, '');
-                boolValue = stringValue.toLowerCase() === 'on' || stringValue.toLowerCase() === 'true';
-              }
-            }
-            return boolValue ? 'READ ONLY' : 'READ WRITE';
+            return this.transactionFlag(defElem.arg) ? 'READ ONLY' : 'READ WRITE';
           } else if (defElem.defname === 'transaction_isolation') {
             return `ISOLATION LEVEL ${keywordValue(this.stringValue(defElem.arg), isolationLevels, 'isolation level')}`;
           } else if (defElem.defname === 'transaction_deferrable') {
-            // Handle both A_Const with ival (integer) and sval (string) values
-            let boolValue = false;
-            if (defElem.arg) {
-              const nodeData = this.getNodeData(defElem.arg);
-              if (nodeData.ival !== undefined) {
-                // Handle nested ival structure: { ival: { ival: 1 } }
-                const ivalValue = typeof nodeData.ival === 'object' ? nodeData.ival.ival : nodeData.ival;
-                boolValue = ivalValue === 1;
-              } else if (nodeData.sval !== undefined) {
-                // Handle nested sval structure: { sval: { sval: "value" } }
-                const svalValue = typeof nodeData.sval === 'object' ? nodeData.sval.sval : nodeData.sval;
-                const stringValue = svalValue.replace(/'/g, '');
-                boolValue = stringValue.toLowerCase() === 'on' || stringValue.toLowerCase() === 'true';
-              }
-            }
-            return boolValue ? 'DEFERRABLE' : 'NOT DEFERRABLE';
+            return this.transactionFlag(defElem.arg) ? 'DEFERRABLE' : 'NOT DEFERRABLE';
           }
         }
         return this.visit(option, context);
@@ -4233,39 +4243,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
                 const level = keywordValue(this.stringValue(defElem.arg), isolationLevels, 'isolation level');
                 transactionOptions.push(`ISOLATION LEVEL ${level}`);
               } else if (defElem.defname === 'transaction_read_only') {
-                // Handle both A_Const with ival (integer) and sval (string) values
-                let boolValue = false;
-                if (defElem.arg) {
-                  const nodeData = this.getNodeData(defElem.arg);
-                  if (nodeData.ival !== undefined) {
-                    // Handle nested ival structure: { ival: { ival: 1 } }
-                    const ivalValue = typeof nodeData.ival === 'object' ? nodeData.ival.ival : nodeData.ival;
-                    boolValue = ivalValue === 1;
-                  } else if (nodeData.sval !== undefined) {
-                    // Handle nested sval structure: { sval: { sval: "value" } }
-                    const svalValue = typeof nodeData.sval === 'object' ? nodeData.sval.sval : nodeData.sval;
-                    const stringValue = svalValue.replace(/'/g, '');
-                    boolValue = stringValue.toLowerCase() === 'on' || stringValue.toLowerCase() === 'true';
-                  }
-                }
-                transactionOptions.push(boolValue ? 'READ ONLY' : 'READ WRITE');
+                transactionOptions.push(this.transactionFlag(defElem.arg) ? 'READ ONLY' : 'READ WRITE');
               } else if (defElem.defname === 'transaction_deferrable') {
-                // Handle both A_Const with ival (integer) and sval (string) values
-                let boolValue = false;
-                if (defElem.arg) {
-                  const nodeData = this.getNodeData(defElem.arg);
-                  if (nodeData.ival !== undefined) {
-                    // Handle nested ival structure: { ival: { ival: 1 } }
-                    const ivalValue = typeof nodeData.ival === 'object' ? nodeData.ival.ival : nodeData.ival;
-                    boolValue = ivalValue === 1;
-                  } else if (nodeData.sval !== undefined) {
-                    // Handle nested sval structure: { sval: { sval: "value" } }
-                    const svalValue = typeof nodeData.sval === 'object' ? nodeData.sval.sval : nodeData.sval;
-                    const stringValue = svalValue.replace(/'/g, '');
-                    boolValue = stringValue.toLowerCase() === 'on' || stringValue.toLowerCase() === 'true';
-                  }
-                }
-                transactionOptions.push(boolValue ? 'DEFERRABLE' : 'NOT DEFERRABLE');
+                transactionOptions.push(this.transactionFlag(defElem.arg) ? 'DEFERRABLE' : 'NOT DEFERRABLE');
               } else {
                 throw new Error('Invalid transaction option');
               }
@@ -4801,29 +4781,21 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
               const constraints = ListUtils.unwrapList(colDefData.constraints);
               constraints.forEach(constraint => {
                 const columnConstraintContext = context.spawn('ColumnDef', { isColumnConstraint: true });
-                const constraintStr = this.visit(constraint, columnConstraintContext);
-                  
-                if (constraintStr.includes('REFERENCES') && constraintStr.includes('ON DELETE')) {
-                  const refMatch = constraintStr.match(/^(.*REFERENCES[^)]*\([^)]*\))\s*(ON\s+DELETE\s+CASCADE.*)$/);
-                  if (refMatch) {
-                    indentedParts.push(refMatch[1]);
-                    indentedParts.push(refMatch[2]);
-                  } else {
-                    indentedParts.push(constraintStr);
-                  }
-                } else if (constraintStr === 'UNIQUE' && colDefData.raw_default) {
+                if (this.isCascadingColumnReference(constraint)) {
+                  // REFERENCES on one line, ON DELETE CASCADE and what follows on the next
+                  const { parts, actionsStart } = this.constraintParts(constraint.Constraint, columnConstraintContext);
+                  indentedParts.push(parts.slice(0, actionsStart).join(' '));
+                  indentedParts.push(['ON DELETE CASCADE', ...parts.slice(actionsStart + 1)].join(' '));
+                } else if (this.isBareUniqueConstraint(constraint) && colDefData.raw_default) {
                   const defaultStr = 'DEFAULT ' + this.visit(colDefData.raw_default, context);
                   indentedParts.push('UNIQUE ' + defaultStr);
                 } else {
-                  indentedParts.push(constraintStr);
+                  indentedParts.push(this.visit(constraint, columnConstraintContext));
                 }
               });
             }
 
-            if (colDefData.raw_default && !colDefData.constraints?.some((c: any) => {
-              const constraintStr = this.visit(c, context.spawn('ColumnDef', { isColumnConstraint: true }));
-              return constraintStr === 'UNIQUE';
-            })) {
+            if (colDefData.raw_default && !colDefData.constraints?.some((c: Node) => this.isBareUniqueConstraint(c))) {
               const defaultStr = 'DEFAULT ' + this.visit(colDefData.raw_default, context);
               indentedParts.push(defaultStr);
             }
@@ -7128,9 +7100,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     const output: string[] = ['ALTER', 'SYSTEM'];
 
     if (node.setstmt) {
-      const setStmt = this.VariableSetStmt(node.setstmt, context);
-      const setStmtWithoutPrefix = setStmt.replace(/^SET\s+/, '');
-      output.push('SET', setStmtWithoutPrefix);
+      output.push(this.VariableSetStmt(node.setstmt, context));
     }
 
     return output.join(' ');
@@ -9683,8 +9653,8 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
           return this.visit(def, context);
         });
 
-        // Check if we have FROM clause or parameter definitions
-        const hasFromClause = definitions.some(def => def.startsWith('FROM '));
+        const hasFromClause = ListUtils.unwrapList(node.definition)
+          .some(def => def.DefElem?.defname === 'from' && def.DefElem.arg);
         if (hasFromClause) {
           output.push(definitions.join(' '));
         } else {
