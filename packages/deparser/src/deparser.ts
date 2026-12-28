@@ -4339,24 +4339,24 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       .filter(name => name && name.trim());
 
     switch (removeType) {
-      case 'OBJECT_POLICY':
-      case 'OBJECT_TRIGGER':
-      case 'OBJECT_RULE':
-        if (parts.length === 2 || parts.length === 3) {
-          const name = parts.pop();
-          return `${name} ON ${parts.join('.')}`;
-        }
-        break;
-      case 'OBJECT_CAST':
-        if (parts.length === 2) {
-          return `(${parts[0]} AS ${parts[1]})`;
-        }
-        break;
-      case 'OBJECT_TRANSFORM':
-        if (parts.length === 2) {
-          return `FOR ${parts[0]} LANGUAGE ${parts[1]}`;
-        }
-        break;
+    case 'OBJECT_POLICY':
+    case 'OBJECT_TRIGGER':
+    case 'OBJECT_RULE':
+      if (parts.length === 2 || parts.length === 3) {
+        const name = parts.pop();
+        return `${name} ON ${parts.join('.')}`;
+      }
+      break;
+    case 'OBJECT_CAST':
+      if (parts.length === 2) {
+        return `(${parts[0]} AS ${parts[1]})`;
+      }
+      break;
+    case 'OBJECT_TRANSFORM':
+      if (parts.length === 2) {
+        return `FOR ${parts[0]} LANGUAGE ${parts[1]}`;
+      }
+      break;
     }
     return parts.join('.');
   }
