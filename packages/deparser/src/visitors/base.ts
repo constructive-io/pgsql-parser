@@ -3,15 +3,12 @@ import { Node } from '@pgsql/types';
 import { SqlFormatter } from '../utils/sql-formatter';
 
 export interface DeparserContextOptions {
-  isStringLiteral?: boolean;
-  parentNodeTypes?: string[];
   indentLevel?: number;
   prettyMode?: boolean;
   formatter?: SqlFormatter;
-  select?: boolean;
-  from?: boolean;
-  group?: boolean;
-  sort?: boolean;
+  /** Type of the node that spawned this context */
+  parentNodeType?: string;
+  isStringLiteral?: boolean;
   insertColumns?: boolean;
   update?: boolean;
   bool?: boolean;
@@ -21,20 +18,14 @@ export interface DeparserContextOptions {
   alterTableOptions?: boolean;
   isEnumValue?: boolean;
   objtype?: string;
-  subtype?: string;
-  [key: string]: any;
 }
 
 export class DeparserContext {
   readonly indentLevel: number;
   readonly prettyMode: boolean;
-  readonly isStringLiteral?: boolean;
-  readonly parentNodeTypes: string[];
+  readonly parentNodeType?: string;
   private readonly formatter: SqlFormatter;
-  readonly select?: boolean;
-  readonly from?: boolean;
-  readonly group?: boolean;
-  readonly sort?: boolean;
+  readonly isStringLiteral?: boolean;
   readonly insertColumns?: boolean;
   readonly update?: boolean;
   readonly bool?: boolean;
@@ -44,65 +35,31 @@ export class DeparserContext {
   readonly alterTableOptions?: boolean;
   readonly isEnumValue?: boolean;
   readonly objtype?: string;
-  readonly subtype?: string;
-  readonly [key: string]: any;
 
-  constructor({
-    indentLevel = 0,
-    prettyMode = true,
-    isStringLiteral,
-    parentNodeTypes = [],
-    formatter,
-    select,
-    from,
-    group,
-    sort,
-    insertColumns,
-    update,
-    bool,
-    isColumnConstraint,
-    isDomainConstraint,
-    alterColumnOptions,
-    alterTableOptions,
-    isEnumValue,
-    objtype,
-    subtype,
-    ...rest
-  }: DeparserContextOptions = {}) {
-    this.indentLevel = indentLevel;
+  constructor(options: DeparserContextOptions = {}) {
+    const prettyMode = options.prettyMode ?? true;
+    this.indentLevel = options.indentLevel ?? 0;
     this.prettyMode = prettyMode;
-    this.isStringLiteral = isStringLiteral;
-    this.parentNodeTypes = parentNodeTypes;
-    this.formatter = formatter || new SqlFormatter('\n', '  ', prettyMode);
-    this.select = select;
-    this.from = from;
-    this.group = group;
-    this.sort = sort;
-    this.insertColumns = insertColumns;
-    this.update = update;
-    this.bool = bool;
-    this.isColumnConstraint = isColumnConstraint;
-    this.isDomainConstraint = isDomainConstraint;
-    this.alterColumnOptions = alterColumnOptions;
-    this.alterTableOptions = alterTableOptions;
-    this.isEnumValue = isEnumValue;
-    this.objtype = objtype;
-    this.subtype = subtype;
-
-    Object.assign(this, rest);
+    this.parentNodeType = options.parentNodeType;
+    this.formatter = options.formatter || new SqlFormatter('\n', '  ', prettyMode);
+    this.isStringLiteral = options.isStringLiteral;
+    this.insertColumns = options.insertColumns;
+    this.update = options.update;
+    this.bool = options.bool;
+    this.isColumnConstraint = options.isColumnConstraint;
+    this.isDomainConstraint = options.isDomainConstraint;
+    this.alterColumnOptions = options.alterColumnOptions;
+    this.alterTableOptions = options.alterTableOptions;
+    this.isEnumValue = options.isEnumValue;
+    this.objtype = options.objtype;
   }
 
-  spawn(nodeType: string, overrides: Partial<DeparserContextOptions> = {}): DeparserContext {
+  spawn(nodeType: string, overrides: Omit<DeparserContextOptions, 'formatter' | 'prettyMode' | 'parentNodeType'> = {}): DeparserContext {
     return new DeparserContext({
       indentLevel: this.indentLevel,
       prettyMode: this.prettyMode,
-      isStringLiteral: this.isStringLiteral,
-      parentNodeTypes: [...this.parentNodeTypes, nodeType],
       formatter: this.formatter,
-      select: this.select,
-      from: this.from,
-      group: this.group,
-      sort: this.sort,
+      isStringLiteral: this.isStringLiteral,
       insertColumns: this.insertColumns,
       update: this.update,
       bool: this.bool,
@@ -112,8 +69,8 @@ export class DeparserContext {
       alterTableOptions: this.alterTableOptions,
       isEnumValue: this.isEnumValue,
       objtype: this.objtype,
-      subtype: this.subtype,
       ...overrides,
+      parentNodeType: nodeType,
     });
   }
 

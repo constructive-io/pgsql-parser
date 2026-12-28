@@ -485,7 +485,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       const distinctClause = ListUtils.unwrapList(node.distinctClause);
       if (distinctClause.length > 0 && Object.keys(distinctClause[0]).length > 0) {
         const clause = distinctClause
-          .map(e => this.visit(e as Node, context.spawn('SelectStmt', { select: true })))
+          .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
           .join(', ');
         distinctPart = ' DISTINCT ON ' + context.parens(clause);
       } else {
@@ -496,7 +496,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         if (distinctClause.length > 0 && Object.keys(distinctClause[0]).length > 0) {
           output.push('DISTINCT ON');
           const clause = distinctClause
-            .map(e => this.visit(e as Node, context.spawn('SelectStmt', { select: true })))
+            .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
             .join(', ');
           output.push(context.parens(clause));
         } else {
@@ -510,7 +510,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       if (context.isPretty()) {
         if (targetList.length === 1) {
           const targetNode = targetList[0] as Node;
-          const target = this.visit(targetNode, context.spawn('SelectStmt', { select: true }));
+          const target = this.visit(targetNode, context.spawn('SelectStmt'));
 
           // Check if single target is complex - if so, use multiline format
           if (this.isComplexSelectTarget(targetNode)) {
@@ -522,7 +522,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         } else {
           const targetStrings = targetList
             .map(e => {
-              const targetStr = this.visit(e as Node, context.spawn('SelectStmt', { select: true }));
+              const targetStr = this.visit(e as Node, context.spawn('SelectStmt'));
               return context.indent(targetStr);
             });
           const formattedTargets = targetStrings.join(',' + context.newline());
@@ -531,7 +531,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         }
       } else {
         const targets = targetList
-          .map(e => this.visit(e as Node, context.spawn('SelectStmt', { select: true })))
+          .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
           .join(', ');
         output.push(targets);
       }
@@ -545,7 +545,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     if (node.fromClause) {
       const fromList = ListUtils.unwrapList(node.fromClause);
       const fromItems = fromList
-        .map(e => this.deparse(e as Node, context.spawn('SelectStmt', { from: true })))
+        .map(e => this.deparse(e as Node, context.spawn('SelectStmt')))
         .join(', ');
       output.push('FROM ' + fromItems.trim());
     }
@@ -594,7 +594,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       if (context.isPretty()) {
         const groupItems = groupList
           .map(e => {
-            const groupStr = this.visit(e as Node, context.spawn('SelectStmt', { group: true, indentLevel: context.indentLevel + 1 }));
+            const groupStr = this.visit(e as Node, context.spawn('SelectStmt', { indentLevel: context.indentLevel + 1 }));
             return context.indent(groupStr);
           })
           .join(',' + context.newline());
@@ -603,7 +603,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       } else {
         output.push('GROUP BY');
         const groupItems = groupList
-          .map(e => this.visit(e as Node, context.spawn('SelectStmt', { group: true })))
+          .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
           .join(', ');
         output.push(groupItems);
       }
@@ -634,7 +634,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       if (context.isPretty()) {
         const sortItems = sortList
           .map(e => {
-            const sortStr = this.visit(e as Node, context.spawn('SelectStmt', { sort: true, indentLevel: context.indentLevel + 1 }));
+            const sortStr = this.visit(e as Node, context.spawn('SelectStmt', { indentLevel: context.indentLevel + 1 }));
             return context.indent(sortStr);
           })
           .join(',' + context.newline());
@@ -643,7 +643,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       } else {
         output.push('ORDER BY');
         const sortItems = sortList
-          .map(e => this.visit(e as Node, context.spawn('SelectStmt', { sort: true })))
+          .map(e => this.visit(e as Node, context.spawn('SelectStmt')))
           .join(', ');
         output.push(sortItems);
       }
@@ -1932,13 +1932,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         } else if (type === 'bool') {
           typeName = 'boolean';
         } else if (type === 'interval') {
-          // For interval types, strip pg_catalog prefix and handle field specifications properly
-          if (context.parentNodeTypes.includes('TypeCast')) {
-            typeName = 'interval';
-          } else {
-            // For CREATE TABLE column definitions, preserve interval field syntax
-            typeName = 'interval';
-          }
+          typeName = 'interval';
         } else if (type === 'timestamptz') {
           if (args) {
             typeName = `timestamp(${args}) with time zone`;
@@ -2018,9 +2012,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     const output: string[] = [];
     // Handle ONLY keyword for inheritance control (but not for type definitions, ALTER TYPE, or CREATE FOREIGN TABLE)
     if (node && (!('inh' in node) || node.inh === undefined) &&
-        !context.parentNodeTypes.includes('CompositeTypeStmt') &&
-        (!context.parentNodeTypes.includes('AlterTypeStmt') && context.objtype !== 'OBJECT_TYPE') &&
-        !context.parentNodeTypes.includes('CreateForeignTableStmt')) {
+        context.parentNodeType !== 'CompositeTypeStmt' &&
+        (context.parentNodeType !== 'AlterTypeStmt' && context.objtype !== 'OBJECT_TYPE') &&
+        context.parentNodeType !== 'CreateForeignTableStmt') {
       output.push('ONLY');
     }
 
@@ -2450,11 +2444,11 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     const value = node.sval || '';
 
-    if (context.parentNodeTypes.includes('DefElem')) {
+    if (context.parentNodeType === 'DefElem') {
       return value;
     }
 
-    if (context.parentNodeTypes.includes('ObjectWithArgs')) {
+    if (context.parentNodeType === 'ObjectWithArgs') {
       // Check if this is a pure operator symbol (only operator characters, no alphanumeric)
       const pureOperatorRegex = /^[+\-*/<>=~!@#%^&|`?]+$/;
       if (pureOperatorRegex.test(value)) {
@@ -4948,7 +4942,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       case 'AT_SetRelOptions':
         output.push('SET');
         if (node.def) {
-          const alterTableContext = context.spawn('AlterTableCmd', { subtype: 'AT_SetRelOptions' });
+          const alterTableContext = context.spawn('AlterTableCmd');
           const options = ListUtils.unwrapList(node.def)
             .map(option => this.visit(option, alterTableContext))
             .join(', ');
@@ -4960,7 +4954,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       case 'AT_ResetRelOptions':
         output.push('RESET');
         if (node.def) {
-          const alterTableContext = context.spawn('AlterTableCmd', { subtype: 'AT_ResetRelOptions' });
+          const alterTableContext = context.spawn('AlterTableCmd');
           const options = ListUtils.unwrapList(node.def)
             .map(option => this.visit(option, alterTableContext))
             .join(', ');
@@ -5052,7 +5046,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         }
         output.push('SET');
         if (node.def) {
-          const alterTableContext = context.spawn('AlterTableCmd', { subtype: 'AT_SetOptions' });
+          const alterTableContext = context.spawn('AlterTableCmd');
           const options = ListUtils.unwrapList(node.def)
             .map(option => this.visit(option, alterTableContext))
             .join(', ');
@@ -5068,7 +5062,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         }
         output.push('RESET');
         if (node.def) {
-          const alterTableContext = context.spawn('AlterTableCmd', { subtype: 'AT_ResetOptions' });
+          const alterTableContext = context.spawn('AlterTableCmd');
           const options = ListUtils.unwrapList(node.def)
             .map(option => this.visit(option, alterTableContext))
             .join(', ');
@@ -5637,7 +5631,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   }
 
   DefElem(node: t.DefElem, context: DeparserContext): string {
-    const allowedNames = statementOptionNames.get(context.parentNodeTypes.at(-1));
+    const allowedNames = statementOptionNames.get(context.parentNodeType);
     if (allowedNames) {
       validateOptionName(node.defname, allowedNames);
     }
@@ -5646,7 +5640,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     // Handle CREATE OPERATOR commutator/negator - MUST be first to prevent quoting
-    if (context.parentNodeTypes.includes('DefineStmt') &&
+    if (context.parentNodeType === 'DefineStmt' &&
         ['commutator', 'negator'].includes(node.defname.toLowerCase())) {
       if (node.arg && this.getNodeType(node.arg) === 'List') {
         const listData = this.getNodeData(node.arg);
@@ -5659,7 +5653,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     // Handle IndexElem opclassopts - MUST be first to preserve string types
-    if (context.parentNodeTypes.includes('IndexElem')) {
+    if (context.parentNodeType === 'IndexElem') {
       if (node.arg && this.getNodeType(node.arg) === 'String') {
         const stringData = this.getNodeData(node.arg);
         return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${QuoteUtils.escape(stringData.sval)}`;
@@ -5668,7 +5662,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     // Handle CREATE OPERATOR boolean flags - MUST be first to preserve case
-    if (context.parentNodeTypes.includes('DefineStmt') &&
+    if (context.parentNodeType === 'DefineStmt' &&
             ['hashes', 'merges'].includes(node.defname.toLowerCase()) && !node.arg) {
       if (node.defname !== node.defname.toLowerCase() && node.defname !== node.defname.toUpperCase()) {
         return QuoteUtils.quoteIdentifier(node.defname);
@@ -5678,7 +5672,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     // Handle FDW-related statements and ALTER OPTIONS that use space format for options
-    if (context.parentNodeTypes.includes('AlterFdwStmt') || context.parentNodeTypes.includes('CreateFdwStmt') || context.parentNodeTypes.includes('CreateForeignServerStmt') || context.parentNodeTypes.includes('AlterForeignServerStmt') || context.parentNodeTypes.includes('CreateUserMappingStmt') || context.parentNodeTypes.includes('AlterUserMappingStmt') || context.parentNodeTypes.includes('ColumnDef') || context.parentNodeTypes.includes('CreateForeignTableStmt') || context.parentNodeTypes.includes('ImportForeignSchemaStmt') || context.alterColumnOptions || context.alterTableOptions) {
+    if (context.parentNodeType === 'AlterFdwStmt' || context.parentNodeType === 'CreateFdwStmt' || context.parentNodeType === 'CreateForeignServerStmt' || context.parentNodeType === 'AlterForeignServerStmt' || context.parentNodeType === 'CreateUserMappingStmt' || context.parentNodeType === 'AlterUserMappingStmt' || context.parentNodeType === 'ColumnDef' || context.parentNodeType === 'CreateForeignTableStmt' || context.parentNodeType === 'ImportForeignSchemaStmt' || context.alterColumnOptions || context.alterTableOptions) {
       if (['handler', 'validator'].includes(node.defname)) {
         const keyword = node.defname === 'handler' ? 'HANDLER' : 'VALIDATOR';
         if (!node.arg) {
@@ -5693,7 +5687,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         const argValue = this.visit(node.arg, defElemContext);
         const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
 
-        if (context.parentNodeTypes.includes('CreateFdwStmt') || context.parentNodeTypes.includes('AlterFdwStmt')) {
+        if (context.parentNodeType === 'CreateFdwStmt' || context.parentNodeType === 'AlterFdwStmt') {
           const finalValue = this.quoteDefElemArg(node.arg, argValue);
 
           if (node.defaction === 'DEFELEM_ADD') {
@@ -5725,13 +5719,13 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     // Handle sequence options that can have NO prefix when no argument (before checking node.arg)
-    if ((context.parentNodeTypes.includes('CreateSeqStmt') || context.parentNodeTypes.includes('AlterSeqStmt')) &&
+    if ((context.parentNodeType === 'CreateSeqStmt' || context.parentNodeType === 'AlterSeqStmt') &&
         (node.defname === 'minvalue' || node.defname === 'maxvalue') && !node.arg) {
       return node.defname === 'minvalue' ? 'NO MINVALUE' : 'NO MAXVALUE';
     }
 
     // Handle CREATE ROLE / ALTER ROLE password options BEFORE checking node.arg
-    if (context.parentNodeTypes.includes('CreateRoleStmt') || context.parentNodeTypes.includes('AlterRoleStmt')) {
+    if (context.parentNodeType === 'CreateRoleStmt' || context.parentNodeType === 'AlterRoleStmt') {
       if (node.defname === 'password') {
         // Handle PASSWORD NULL case when no arg is provided
         if (!node.arg) {
@@ -5748,7 +5742,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       const defElemContext = context.spawn('DefElem');
       const argValue = this.visit(node.arg, defElemContext);
 
-      if (context.parentNodeTypes.includes('AlterOperatorStmt')) {
+      if (context.parentNodeType === 'AlterOperatorStmt') {
         const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
         if (node.arg && this.getNodeType(node.arg) === 'TypeName') {
           const typeNameData = this.getNodeData(node.arg);
@@ -5775,7 +5769,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         }
       }
 
-      if (context.parentNodeTypes.includes('CreatedbStmt') || context.parentNodeTypes.includes('DropdbStmt')) {
+      if (context.parentNodeType === 'CreatedbStmt' || context.parentNodeType === 'DropdbStmt') {
         const quotedValue = typeof argValue === 'string'
           ? QuoteUtils.escape(argValue)
           : argValue;
@@ -5783,7 +5777,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
 
       // CreateForeignServerStmt and AlterForeignServerStmt use space format like CreateFdwStmt
-      if (context.parentNodeTypes.includes('CreateForeignServerStmt') || context.parentNodeTypes.includes('AlterForeignServerStmt')) {
+      if (context.parentNodeType === 'CreateForeignServerStmt' || context.parentNodeType === 'AlterForeignServerStmt') {
         const quotedValue = typeof argValue === 'string'
           ? QuoteUtils.escape(argValue)
           : argValue;
@@ -5793,7 +5787,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
 
 
-      if (context.parentNodeTypes.includes('CreateRoleStmt') || context.parentNodeTypes.includes('AlterRoleStmt')) {
+      if (context.parentNodeType === 'CreateRoleStmt' || context.parentNodeType === 'AlterRoleStmt') {
         if (node.defname === 'rolemembers') {
           // Handle List of RoleSpec nodes for GROUP statements
           if (node.arg && this.getNodeType(node.arg) === 'List') {
@@ -5801,7 +5795,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
             const listItems = ListUtils.unwrapList(listData.items);
             const roleNames = listItems.map(item => this.visit(item, context));
 
-            if (context.parentNodeTypes.includes('CreateRoleStmt')) {
+            if (context.parentNodeType === 'CreateRoleStmt') {
               return `ROLE ${roleNames.join(', ')}`;
             } else {
               // AlterRoleStmt - use ADD USER syntax
@@ -5859,7 +5853,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         }
       }
 
-      if (context.parentNodeTypes.includes('CreateSeqStmt') || context.parentNodeTypes.includes('AlterSeqStmt')) {
+      if (context.parentNodeType === 'CreateSeqStmt' || context.parentNodeType === 'AlterSeqStmt') {
         if (node.defname === 'owned_by') {
           // Handle List node for table.column reference
           if (node.arg && this.getNodeType(node.arg) === 'List') {
@@ -5902,7 +5896,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         return `${node.defname.toUpperCase()} ${argValue}`;
       }
 
-      if (context.parentNodeTypes.includes('ExplainStmt')) {
+      if (context.parentNodeType === 'ExplainStmt') {
         const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
         const optName = quotedDefname === node.defname ? quotedDefname.toUpperCase() : quotedDefname;
         if (argValue) {
@@ -5918,7 +5912,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         }
       }
 
-      if (context.parentNodeTypes.includes('DoStmt')) {
+      if (context.parentNodeType === 'DoStmt') {
         if (node.defname === 'as') {
           const defElemContext = context.spawn('DefElem');
           const argValue = node.arg ? this.visit(node.arg, defElemContext) : '';
@@ -5936,7 +5930,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         return '';
       }
 
-      if (context.parentNodeTypes.includes('CreateFunctionStmt') || context.parentNodeTypes.includes('AlterFunctionStmt')) {
+      if (context.parentNodeType === 'CreateFunctionStmt' || context.parentNodeType === 'AlterFunctionStmt') {
         if (node.defname === 'as') {
           // Handle List type (multiple function body strings)
           if (node.arg && (node.arg as any).List) {
@@ -6018,9 +6012,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         return `${node.defname.toUpperCase()} ${argValue}`;
       }
 
-      if (context.parentNodeTypes.includes('CreateExtensionStmt') || context.parentNodeTypes.includes('AlterExtensionStmt')) {
+      if (context.parentNodeType === 'CreateExtensionStmt' || context.parentNodeType === 'AlterExtensionStmt') {
         // AlterExtensionStmt specific cases
-        if (context.parentNodeTypes.includes('AlterExtensionStmt')) {
+        if (context.parentNodeType === 'AlterExtensionStmt') {
           if (node.defname === 'new_version') {
             // argValue is unquoted due to DefElem context, so we need to quote it
             const quotedValue = this.quoteDefElemArg(node.arg, argValue);
@@ -6044,12 +6038,12 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
 
       // Handle IndexStmt WITH clause options - no quotes, compact formatting
-      if (context.parentNodeTypes.includes('IndexStmt')) {
+      if (context.parentNodeType === 'IndexStmt') {
         return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${this.formatOptionValue(node.arg, argValue)}`;
       }
 
       // Handle IndexElem opclassopts - preserve string values as strings
-      if (context.parentNodeTypes.includes('IndexElem')) {
+      if (context.parentNodeType === 'IndexElem') {
         if (node.arg && this.getNodeType(node.arg) === 'String') {
           const stringData = this.getNodeData(node.arg);
           return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${QuoteUtils.escape(stringData.sval)}`;
@@ -6058,7 +6052,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
 
       // Handle CreateStmt table options - no quotes, compact formatting
-      if (context.parentNodeTypes.includes('CreateStmt')) {
+      if (context.parentNodeType === 'CreateStmt') {
         const relOptName = node.defnamespace
           ? `${QuoteUtils.quoteIdentifier(node.defnamespace)}.${QuoteUtils.quoteIdentifier(node.defname)}`
           : QuoteUtils.quoteIdentifier(node.defname);
@@ -6071,7 +6065,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
 
       // Handle CreateEventTrigStmt WHEN clause - use IN syntax for List arguments
-      if (context.parentNodeTypes.includes('CreateEventTrigStmt')) {
+      if (context.parentNodeType === 'CreateEventTrigStmt') {
         const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
         if (node.arg && this.getNodeType(node.arg) === 'List') {
           const listData = this.getNodeData(node.arg);
@@ -6089,8 +6083,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
 
       // Handle AT_SetRelOptions context - don't quote values that should be type names
-      if ((context.parentNodeTypes.includes('AlterTableCmd') || context.parentNodeTypes.includes('AlterTableStmt')) &&
-          !context.parentNodeTypes.includes('ColumnDef')) {
+      if (context.parentNodeType === 'AlterTableCmd' || context.parentNodeType === 'AlterTableStmt') {
         const optionName = node.defnamespace
           ? `${QuoteUtils.quoteIdentifier(node.defnamespace)}.${QuoteUtils.quoteIdentifier(node.defname)}`
           : QuoteUtils.quoteIdentifier(node.defname);
@@ -6101,7 +6094,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
 
       // Handle ViewStmt WITH options - don't quote numeric values
-      if (context.parentNodeTypes.includes('ViewStmt')) {
+      if (context.parentNodeType === 'ViewStmt') {
         const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
         if (typeof argValue === 'string' && /^\d+$/.test(argValue)) {
           return `${quotedDefname}=${argValue}`;
@@ -6113,7 +6106,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
 
       // Handle CopyStmt WITH clause options
-      if (context.parentNodeTypes.includes('CopyStmt')) {
+      if (context.parentNodeType === 'CopyStmt') {
         const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
         const optName = quotedDefname === node.defname ? quotedDefname.toUpperCase() : quotedDefname;
         if (!node.arg) {
@@ -6143,7 +6136,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       }
 
       // Handle CREATE OPERATOR and CREATE TYPE context
-      if (context.parentNodeTypes.includes('DefineStmt')) {
+      if (context.parentNodeType === 'DefineStmt') {
         const preservedName = this.preserveOperatorDefElemCase(node.defname);
 
         if (['commutator', 'negator'].includes(node.defname.toLowerCase())) {
@@ -6227,7 +6220,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     // Handle CREATE TYPE boolean flags - preserve quoted case for attributes like "Passedbyvalue"
-    if (context.parentNodeTypes.includes('DefineStmt') && !node.arg) {
+    if (context.parentNodeType === 'DefineStmt' && !node.arg) {
       // Check if the original defname appears to be quoted (mixed case that's not all upper/lower)
       if (node.defname !== node.defname.toLowerCase() && node.defname !== node.defname.toUpperCase()) {
         return QuoteUtils.quoteIdentifier(node.defname);
@@ -7646,10 +7639,10 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     } else if (node.args_unspecified) {
       // For functions with unspecified args, don't add parentheses
     } else {
-      if ((context.parentNodeTypes.includes('CommentStmt') || context.parentNodeTypes.includes('DropStmt')) &&
+      if ((context.parentNodeType === 'CommentStmt' || context.parentNodeType === 'DropStmt') &&
           context.objtype === 'OBJECT_AGGREGATE') {
         result += '(*)';
-      } else if (context.parentNodeTypes.includes('CreateOpClassItem')) {
+      } else if (context.parentNodeType === 'CreateOpClassItem') {
         // For operator class items, don't add empty parentheses for operators without arguments
       } else {
         result += '()';
