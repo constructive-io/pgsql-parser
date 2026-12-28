@@ -5,6 +5,7 @@ import * as t from '@pgsql/types';
 import { ListUtils } from './utils/list-utils';
 import { SqlFormatter } from './utils/sql-formatter';
 import { DeparserContext, DeparserVisitor } from './visitors/base';
+import { isVisitedNodeTag, NodeVisitors } from './visitors/node-tags';
 
 const sequenceOptionNames = [
   'as', 'cache', 'cycle', 'increment', 'logged', 'maxvalue', 'minvalue',
@@ -228,7 +229,7 @@ function formatNumeric(fval: unknown): string {
   return value;
 }
 
-export class Deparser implements DeparserVisitor {
+export class Deparser implements DeparserVisitor, NodeVisitors {
   private tree: Node[];
   private options: DeparserOptions;
 
@@ -449,30 +450,36 @@ export class Deparser implements DeparserVisitor {
       context = new DeparserContext({ formatter, prettyMode: this.options.pretty });
     }
     
-    const nodeType = this.getNodeType(node);
-    
+    const keys = Object.keys(node);
+
     // Handle empty objects
-    if (!nodeType) {
+    if (keys.length === 0) {
       return '';
     }
-    
-    const nodeData = this.getNodeData(node);
 
-    const methodName = nodeType as keyof this;
-    if (typeof this[methodName] === 'function') {
-      const result = (this[methodName] as any)(nodeData, context);
-      
-      return result;
+    if (keys.length !== 1) {
+      throw new Error(`Deparser expects a node with a single type key, got: ${keys.join(', ')}`);
     }
-    
-    throw new Error(`Deparser does not handle node type: ${nodeType}`);
+
+    const nodeType = keys[0];
+    if (!isVisitedNodeTag(nodeType)) {
+      throw new Error(`Deparser does not handle node type: ${nodeType}`);
+    }
+
+    const nodeData = (node as Record<string, unknown>)[nodeType];
+    if (nodeData == null || typeof nodeData !== 'object') {
+      throw new Error(`Deparser expects an object for node type: ${nodeType}`);
+    }
+
+    const visitor = this[nodeType] as (data: unknown, context: DeparserContext) => string;
+    return visitor.call(this, nodeData, context);
   }
 
-  getNodeType(node: Node): string {
+  private getNodeType(node: Node): string {
     return Object.keys(node)[0];
   }
 
-  getNodeData(node: Node): any {
+  private getNodeData(node: Node): any {
     const keys = Object.keys(node);
     if (keys.length === 1 && typeof (node as any)[keys[0]] === 'object') {
       return (node as any)[keys[0]];
@@ -996,7 +1003,7 @@ export class Deparser implements DeparserVisitor {
     throw new Error(`Unhandled A_Expr kind: ${kind}`);
   }
 
-  deparseOperatorName(name: t.Node[], _context: DeparserContext): string {
+  private deparseOperatorName(name: t.Node[], _context: DeparserContext): string {
     const parts = ListUtils.unwrapList(name);
     const operator = this.qualifiedOperatorName(parts);
     return parts.length > 1 ? `OPERATOR(${operator})` : operator;
@@ -1132,7 +1139,7 @@ export class Deparser implements DeparserVisitor {
     return false;
   }
 
-  visitBetweenRange(rexpr: any, context: DeparserContext): string {
+  private visitBetweenRange(rexpr: any, context: DeparserContext): string {
     if (rexpr && 'List' in rexpr && rexpr.List?.items) {
       const items = rexpr.List.items.map((item: any) => this.visit(item, context));
       return items.join(' AND ');
@@ -1279,7 +1286,7 @@ export class Deparser implements DeparserVisitor {
     return output.join(' ');
   }
 
-  formatUpdateAssignments(targets: Node[], context: DeparserContext): string {
+  private formatUpdateAssignments(targets: Node[], context: DeparserContext): string {
     const targetList = ListUtils.unwrapList(targets);
     const processedTargets = new Set<number>();
     const assignmentParts: string[] = [];
@@ -1452,7 +1459,7 @@ export class Deparser implements DeparserVisitor {
     return output.join(' ');
   }
 
-  deparseKeyAttrs(attrs: t.Node[], withPeriod: boolean | undefined, context: DeparserContext): string {
+  private deparseKeyAttrs(attrs: t.Node[], withPeriod: boolean | undefined, context: DeparserContext): string {
     const items = ListUtils.unwrapList(attrs).map(attr => this.visit(attr, context));
     if (withPeriod && items.length > 0) {
       items[items.length - 1] = `PERIOD ${items[items.length - 1]}`;
@@ -1481,7 +1488,7 @@ export class Deparser implements DeparserVisitor {
     return `${keyword} AS ${QuoteUtils.quoteIdentifier(node.value)}`;
   }
 
-  deparseReturningList(list: t.Node[], context: DeparserContext): string {
+  private deparseReturningList(list: t.Node[], context: DeparserContext): string {
     return ListUtils.unwrapList(list)
       .filter(item => item != null && this.getNodeType(item) !== 'undefined')
       .map(item => {
@@ -1735,7 +1742,7 @@ export class Deparser implements DeparserVisitor {
     return result;
   }
 
-  formatOverClause(over: t.WindowDef, context: DeparserContext): string {
+  private formatOverClause(over: t.WindowDef, context: DeparserContext): string {
     if (over.name) {
       return ` OVER ${QuoteUtils.quoteIdentifier(over.name)}`;
     }
@@ -2142,7 +2149,7 @@ export class Deparser implements DeparserVisitor {
     return result;
   }
 
-  formatIntervalTypeMods(typmods: t.Node[], context: DeparserContext): string | null {
+  private formatIntervalTypeMods(typmods: t.Node[], context: DeparserContext): string | null {
     if (!typmods || typmods.length === 0) {
       return null;
     }
@@ -2229,7 +2236,7 @@ export class Deparser implements DeparserVisitor {
     return fieldSpecs.length > 0 ? fieldSpecs.join(' ') : null;
   }
 
-  formatTypeMods(typmods: t.Node[], context: DeparserContext): string | null {
+  private formatTypeMods(typmods: t.Node[], context: DeparserContext): string | null {
     if (!typmods || typmods.length === 0) {
       return null;
     }
@@ -2258,7 +2265,7 @@ export class Deparser implements DeparserVisitor {
     }).join(', ');
   }
 
-  formatSingleTypeMod(typemod: number, typeName: string): string | null {
+  private formatSingleTypeMod(typemod: number, typeName: string): string | null {
 
     switch (typeName) {
     case 'varchar':
@@ -2294,42 +2301,7 @@ export class Deparser implements DeparserVisitor {
 
     return null;
   }
-
-  getPgCatalogTypeName(typeName: string, size: string | null): string {
-    switch (typeName) {
-    case 'bpchar':
-      if (size != null) {
-        return 'char';
-      }
-      return 'bpchar';
-    case 'varchar':
-      return 'varchar';
-    case 'numeric':
-      return 'numeric';
-    case 'bool':
-      return 'boolean';
-    case 'int2':
-      return 'smallint';
-    case 'int4':
-      return 'int';
-    case 'int8':
-      return 'bigint';
-    case 'real':
-      return 'float4';
-    case 'time':
-      return 'time';
-    case 'timestamp':
-      return 'timestamp';
-    case 'interval':
-      return 'interval';
-    case 'bit':
-      return 'bit';
-    default:
-      return typeName;
-    }
-  }
-
-  isPgCatalogType(typeName: string): boolean {
+  private isPgCatalogType(typeName: string): boolean {
     const cleanTypeName = typeName.replace(/^pg_catalog\./, '');
 
     if (pgCatalogTypes.includes(cleanTypeName)) {
@@ -2549,11 +2521,11 @@ export class Deparser implements DeparserVisitor {
     return output.join(' ');
   }
 
-  quoteIfNeeded(value: string): string {
+  private quoteIfNeeded(value: string): string {
     return QuoteUtils.quoteIdentifier(value);
   }
 
-  preserveOperatorDefElemCase(defName: string): string {
+  private preserveOperatorDefElemCase(defName: string): string {
     const caseMap: { [key: string]: string } = {
       leftarg: 'Leftarg',
       rightarg: 'Rightarg',
@@ -2609,11 +2581,6 @@ export class Deparser implements DeparserVisitor {
   BitString(node: t.BitString, context: DeparserContext): string {
     return formatBitString(node.bsval);
   }
-
-  Null(node: t.Node, context: DeparserContext): string {
-    return 'NULL';
-  }
-
   List(node: t.List, context: DeparserContext): string {
     if (!node.items || node.items.length === 0) {
       return '';
@@ -3244,6 +3211,10 @@ export class Deparser implements DeparserVisitor {
     return output.join(' ');
   }
 
+  Null(_node: object, _context: DeparserContext): string {
+    return 'NULL';
+  }
+
   private appendIndexConstraintOptions(node: t.Constraint, output: string[], context: DeparserContext): void {
     if (node.indexname) {
       output.push('USING INDEX', QuoteUtils.quoteIdentifier(node.indexname));
@@ -3353,7 +3324,7 @@ export class Deparser implements DeparserVisitor {
     return output.join(' ');
   }
 
-  formatIdentityColumnOptions(def: Node, context: DeparserContext): string {
+  private formatIdentityColumnOptions(def: Node, context: DeparserContext): string {
     const seqContext = context.spawn('AlterSeqStmt');
     return ListUtils.unwrapList(def).map(item => {
       const el = item.DefElem;
@@ -3375,7 +3346,7 @@ export class Deparser implements DeparserVisitor {
   }
 
   // b_expr (used by DEFAULT) excludes IN/LIKE/BETWEEN and boolean operators.
-  needsBExprParens(node: Node): boolean {
+  private needsBExprParens(node: Node): boolean {
     const nodeType = this.getNodeType(node);
     if (nodeType === 'BoolExpr') return true;
     if (nodeType === 'A_Expr') {
@@ -3385,7 +3356,7 @@ export class Deparser implements DeparserVisitor {
     return false;
   }
 
-  formatWindowFrame(node: any, context: DeparserContext): string | null {
+  private formatWindowFrame(node: any, context: DeparserContext): string | null {
     if (!node.frameOptions || !(node.frameOptions & FRAMEOPTION_NONDEFAULT)) return null;
 
     const frameOptions: number = node.frameOptions;
@@ -3546,7 +3517,7 @@ export class Deparser implements DeparserVisitor {
 
   // Renders a constant in the restricted AexprConst grammar (e.g. `point '(1,1)'`
   // rather than `CAST('(1,1)' AS point)`).
-  formatAexprConst(node: Node, context: DeparserContext): string {
+  private formatAexprConst(node: Node, context: DeparserContext): string {
     const cast = (node as any).TypeCast;
     if (cast?.arg?.A_Const?.sval && cast.typeName) {
       return `${this.TypeName(cast.typeName, context)} ${this.visit(cast.arg, context)}`;
@@ -4524,14 +4495,6 @@ export class Deparser implements DeparserVisitor {
       return 'PUBLIC';
     }
   }
-
-  roletype(node: any, context: DeparserContext): string {
-    if (node.rolename) {
-      return QuoteUtils.quoteIdentifier(node.rolename);
-    }
-    return '';
-  }
-
   DropStmt(node: t.DropStmt, context: DeparserContext): string {
     const output: string[] = ['DROP'];
 
@@ -4912,7 +4875,9 @@ export class Deparser implements DeparserVisitor {
       const valAny = node.val as any;
       if (valAny.targetList) {
         output.push('SELECT');
-        const targets = this.targetList(valAny.targetList, context);
+        const targets = ListUtils.unwrapList(valAny.targetList)
+          .map(target => this.visit(target, context))
+          .join(', ');
         output.push(targets);
       } else {
         const valueStr = this.visit(node.val as any, context);
@@ -9925,91 +9890,6 @@ export class Deparser implements DeparserVisitor {
 
     return output.join(' ');
   }
-
-  targetList(node: any, context: DeparserContext): string {
-    if (!node || !Array.isArray(node)) {
-      return '';
-    }
-
-    return node.map((target: any) => this.visit(target, context)).join(', ');
-  }
-
-  CreateAggregateStmt(node: t.DefineStmt, context: DeparserContext): string {
-    const output: string[] = ['CREATE'];
-
-    if (node.replace) {
-      output.push('OR REPLACE');
-    }
-
-    output.push('AGGREGATE');
-
-    if (node.defnames && node.defnames.length > 0) {
-      const aggName = ListUtils.unwrapList(node.defnames)
-        .map(name => this.visit(name, context))
-        .join('.');
-      output.push(aggName);
-    }
-
-    output.push('(');
-
-    // Handle aggregate arguments/parameters
-    if (node.args && node.args.length > 0) {
-      const args = ListUtils.unwrapList(node.args)
-        .map(arg => this.visit(arg, context))
-        .join(', ');
-      output.push(args);
-    } else {
-      output.push('*');
-    }
-
-    output.push(')');
-    output.push('(');
-
-    const options: string[] = [];
-
-    if (node.definition && node.definition.length > 0) {
-      const optionStrs = ListUtils.unwrapList(node.definition)
-        .map(option => {
-          const optionData = this.getNodeData(option);
-          if (optionData.defname === 'sfunc' || optionData.defname === 'sfunc1') {
-            const funcValue = this.visit(optionData.arg, context);
-            return `SFUNC = ${funcValue}`;
-          } else if (optionData.defname === 'stype' || optionData.defname === 'stype1') {
-            const typeValue = this.visit(optionData.arg, context);
-            return `STYPE = ${typeValue}`;
-          } else if (optionData.defname === 'basetype') {
-            const baseValue = this.visit(optionData.arg, context);
-            return `BASETYPE = ${baseValue}`;
-          } else if (optionData.defname === 'finalfunc') {
-            const finalValue = this.visit(optionData.arg, context);
-            return `FINALFUNC = ${finalValue}`;
-          } else if (optionData.defname === 'initcond' || optionData.defname === 'initcond1') {
-            const initValue = this.visit(optionData.arg, context);
-            return `INITCOND = ${initValue}`;
-          } else if (optionData.defname === 'combinefunc') {
-            const combineValue = this.visit(optionData.arg, context);
-            return `COMBINEFUNC = ${combineValue}`;
-          } else if (optionData.defname === 'serialfunc') {
-            const serialValue = this.visit(optionData.arg, context);
-            return `SERIALFUNC = ${serialValue}`;
-          } else if (optionData.defname === 'deserialfunc') {
-            const deserialValue = this.visit(optionData.arg, context);
-            return `DESERIALFUNC = ${deserialValue}`;
-          } else if (optionData.defname === 'parallel') {
-            const parallelValue = this.visit(optionData.arg, context);
-            return `PARALLEL = ${parallelValue}`;
-          }
-          return this.visit(option, context);
-        });
-      options.push(...optionStrs);
-    }
-
-    output.push(options.join(', '));
-    output.push(')');
-
-    return output.join(' ');
-  }
-
   CreateTableAsStmt(node: t.CreateTableAsStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE'];
 
@@ -10124,14 +10004,6 @@ export class Deparser implements DeparserVisitor {
 
     return output.join(' ');
   }
-
-  aliasname(node: any, context: DeparserContext): string {
-    if (typeof node === 'string') {
-      return QuoteUtils.quoteIdentifier(node);
-    }
-    return this.visit(node, context);
-  }
-
   DefineStmt(node: t.DefineStmt, context: DeparserContext): string {
     const output: string[] = [];
 
@@ -10914,7 +10786,7 @@ export class Deparser implements DeparserVisitor {
     return output.join(' ');
   }
 
-  formatJsonFormat(format: t.JsonFormat | undefined): string | null {
+  private formatJsonFormat(format: t.JsonFormat | undefined): string | null {
     if (!format || !format.format_type || format.format_type === 'JS_FORMAT_DEFAULT') {
       return null;
     }
@@ -10933,7 +10805,7 @@ export class Deparser implements DeparserVisitor {
     return parts.join(' ');
   }
 
-  formatJsonOutput(output: t.JsonOutput | undefined, context: DeparserContext): string | null {
+  private formatJsonOutput(output: t.JsonOutput | undefined, context: DeparserContext): string | null {
     if (!output || !output.typeName) return null;
     const parts = ['RETURNING', this.TypeName(output.typeName, context)];
     const format = this.formatJsonFormat(output.returning?.format);
@@ -10941,11 +10813,11 @@ export class Deparser implements DeparserVisitor {
     return parts.join(' ');
   }
 
-  formatJsonNullClause(absentOnNull: boolean | undefined): string {
+  private formatJsonNullClause(absentOnNull: boolean | undefined): string {
     return absentOnNull ? 'ABSENT ON NULL' : 'NULL ON NULL';
   }
 
-  formatJsonUniqueClause(unique: boolean | undefined): string | null {
+  private formatJsonUniqueClause(unique: boolean | undefined): string | null {
     return unique ? 'WITH UNIQUE KEYS' : null;
   }
 
@@ -11011,7 +10883,7 @@ export class Deparser implements DeparserVisitor {
     return `JSON_ARRAY(${args.join(' ')})`;
   }
 
-  formatJsonAggSuffix(ctor: t.JsonAggConstructor | undefined, context: DeparserContext): string {
+  private formatJsonAggSuffix(ctor: t.JsonAggConstructor | undefined, context: DeparserContext): string {
     if (!ctor) return '';
     let result = '';
     if (ctor.agg_filter) {
@@ -11140,12 +11012,12 @@ export class Deparser implements DeparserVisitor {
     return `${val} AS ${QuoteUtils.quoteIdentifier(node.name)}`;
   }
 
-  formatJsonPassing(passing: t.Node[] | undefined, context: DeparserContext): string | null {
+  private formatJsonPassing(passing: t.Node[] | undefined, context: DeparserContext): string | null {
     if (!passing || passing.length === 0) return null;
     return 'PASSING ' + ListUtils.unwrapList(passing).map(arg => this.visit(arg, context)).join(', ');
   }
 
-  formatJsonWrapper(wrapper: t.JsonWrapper | undefined): string | null {
+  private formatJsonWrapper(wrapper: t.JsonWrapper | undefined): string | null {
     switch (wrapper) {
     case 'JSW_NONE':
       return 'WITHOUT WRAPPER';
@@ -11158,7 +11030,7 @@ export class Deparser implements DeparserVisitor {
     }
   }
 
-  formatJsonQuotes(quotes: t.JsonQuotes | undefined): string | null {
+  private formatJsonQuotes(quotes: t.JsonQuotes | undefined): string | null {
     switch (quotes) {
     case 'JS_QUOTES_KEEP':
       return 'KEEP QUOTES';
@@ -11169,7 +11041,7 @@ export class Deparser implements DeparserVisitor {
     }
   }
 
-  formatJsonBehaviors(onEmpty: t.JsonBehavior | undefined, onError: t.JsonBehavior | undefined, context: DeparserContext): string[] {
+  private formatJsonBehaviors(onEmpty: t.JsonBehavior | undefined, onError: t.JsonBehavior | undefined, context: DeparserContext): string[] {
     const parts: string[] = [];
     if (onEmpty) parts.push(`${this.JsonBehavior(onEmpty, context)} ON EMPTY`);
     if (onError) parts.push(`${this.JsonBehavior(onError, context)} ON ERROR`);
@@ -11218,14 +11090,14 @@ export class Deparser implements DeparserVisitor {
     return node.name ? `${path} AS ${QuoteUtils.quoteIdentifier(node.name)}` : path;
   }
 
-  formatJsonTableColumns(columns: t.Node[] | undefined, context: DeparserContext): string {
+  private formatJsonTableColumns(columns: t.Node[] | undefined, context: DeparserContext): string {
     const cols = ListUtils.unwrapList(columns || []).map(col => this.visit(col, context));
     return `COLUMNS (${cols.join(', ')})`;
   }
 
   // Unreserved keywords that, unquoted before the column type, read as
   // NESTED PATH, WITHOUT TIME, NULLS FIRST/LAST or FORMAT JSON instead.
-  formatJsonTableColumnName(name: string): string {
+  private formatJsonTableColumnName(name: string): string {
     if (['nested', 'without', 'nulls', 'format'].includes(name)) {
       return QuoteUtils.quoteIdentifierAlways(name);
     }
@@ -11540,35 +11412,6 @@ export class Deparser implements DeparserVisitor {
 
     return output.join(' ');
   }
-
-  schemaname(node: any, context: DeparserContext): string {
-    if (typeof node === 'string') {
-      return QuoteUtils.quoteIdentifier(node);
-    }
-    if (node && node.String && node.String.sval) {
-      return QuoteUtils.quoteIdentifier(node.String.sval);
-    }
-    // Handle other node types without recursion
-    if (node && typeof node === 'object') {
-      if (node.sval !== undefined) {
-        return QuoteUtils.quoteIdentifier(node.sval);
-      }
-      // Handle List nodes that might contain schema names
-      if (node.List && Array.isArray(node.List.items)) {
-        const items = node.List.items;
-        if (items.length > 0 && items[0].String && items[0].String.sval) {
-          return QuoteUtils.quoteIdentifier(items[0].String.sval);
-        }
-      }
-      // For other complex nodes, try to extract string value without recursion
-      if (node.val !== undefined) {
-        return QuoteUtils.quoteIdentifier(node.val);
-      }
-      return '';
-    }
-    return '';
-  }
-
   RangeTableSample(node: t.RangeTableSample, context: DeparserContext): string {
     const output: string[] = [];
 
@@ -11620,25 +11463,6 @@ export class Deparser implements DeparserVisitor {
 
     return output.join(' ');
   }
-
-  ctes(node: any, context: DeparserContext): string {
-    if (!node || !Array.isArray(node)) {
-      return '';
-    }
-
-    const output: string[] = ['WITH'];
-
-    // Check if any CTE is recursive by examining the first CTE's structure
-    if (node.length > 0 && node[0] && node[0].CommonTableExpr && node[0].CommonTableExpr.recursive) {
-      output.push('RECURSIVE');
-    }
-
-    const cteStrs = node.map(cte => this.visit(cte, context));
-    output.push(cteStrs.join(', '));
-
-    return output.join(' ');
-  }
-
   RuleStmt(node: t.RuleStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE'];
 
@@ -11726,55 +11550,6 @@ export class Deparser implements DeparserVisitor {
 
     return output.join(' ');
   }
-
-  relname(node: any, context: DeparserContext): string {
-    if (typeof node === 'string') {
-      return QuoteUtils.quoteIdentifier(node);
-    }
-    if (node && node.String && node.String.sval) {
-      return QuoteUtils.quoteIdentifier(node.String.sval);
-    }
-    if (node && typeof node === 'object' && node.relname) {
-      return QuoteUtils.quoteIdentifier(node.relname);
-    }
-    return this.visit(node, context);
-  }
-
-  rel(node: any, context: DeparserContext): string {
-    if (typeof node === 'string') {
-      return QuoteUtils.quoteIdentifier(node);
-    }
-    if (node && node.String && node.String.sval) {
-      return QuoteUtils.quoteIdentifier(node.String.sval);
-    }
-    if (node && node.RangeVar) {
-      return this.RangeVar(node.RangeVar, context);
-    }
-    if (node && typeof node === 'object' && node.relname) {
-      return QuoteUtils.quoteIdentifier(node.relname);
-    }
-    return this.visit(node, context);
-  }
-
-  objname(node: any, context: DeparserContext): string {
-    if (typeof node === 'string') {
-      return QuoteUtils.quoteIdentifier(node);
-    }
-    if (node && node.String && node.String.sval) {
-      return QuoteUtils.quoteIdentifier(node.String.sval);
-    }
-    if (Array.isArray(node)) {
-      const parts = node.map(part => {
-        if (part && part.String && part.String.sval) {
-          return QuoteUtils.quoteIdentifier(part.String.sval);
-        }
-        return this.visit(part, context);
-      });
-      return parts.join('.');
-    }
-    return this.visit(node, context);
-  }
-
   SQLValueFunction(node: t.SQLValueFunction, context: DeparserContext): string {
     switch (node.op) {
     case 'SVFOP_CURRENT_DATE':
