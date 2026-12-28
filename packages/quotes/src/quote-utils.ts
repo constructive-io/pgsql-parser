@@ -97,6 +97,15 @@ export class QuoteUtils {
     return QuoteUtils.quoteIdentifier(ident);
   }
 
+  static keywordOrIdentifier(name: string, keywords: readonly string[] = []): string {
+    const quoted = QuoteUtils.quoteIdentifier(name);
+    return keywords.includes(name) || quoted === name ? name.toUpperCase() : quoted;
+  }
+
+  static operatorOrIdentifier(name: string): string {
+    return /^[-+*/<>=~!@#%^&|`?]+$/.test(name) ? name : QuoteUtils.quoteIdentifier(name);
+  }
+
   static quoteIdentifierAlways(ident: string): string {
     // Build quoted identifier with escaped embedded quotes
     let result = '"';
