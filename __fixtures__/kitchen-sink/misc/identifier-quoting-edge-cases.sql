@@ -24,3 +24,7 @@ CREATE OPERATOR === (FUNCTION = f, LEFTARG = int, RIGHTARG = int, commutator = O
 CREATE OPERATOR === (FUNCTION = f, LEFTARG = int, RIGHTARG = int, commutator = "a, b", negator = "a""b");
 CREATE TYPE t (commutator = "a, b", negator = "x) y");
 CREATE TYPE t (commutator = ===, negator = !==);
+
+GRANT SET ON PARAMETER my_ext.my_param TO r;
+GRANT SET ON PARAMETER extension_parameter_namespace_long.long_parameter_identifier_example TO r;
+REVOKE SET ON PARAMETER "a..b", "A"."x) y", my_ext."select" FROM r;

@@ -4440,36 +4440,39 @@ export class Deparser implements DeparserVisitor {
     if (node.name === 'all') {
       return 'SHOW ALL';
     }
-    const parts = node.name.split('.');
+    return `SHOW ${this.quoteParameterName(node.name, 'SHOW')}`;
+  }
+
+  private quoteParameterName(name: string, clause: 'SHOW' | 'PARAMETER'): string {
+    const parts = name.split('.');
     if (!parts.some(part => !part)) {
-      return `SHOW ${parts.map(part => QuoteUtils.quoteIdentifier(part)).join('.')}`;
+      return parts.map(part => QuoteUtils.quoteIdentifier(part)).join('.');
     }
     const encoder = new TextEncoder();
     const boundaries = new Map<number, number>();
-    for (let start = node.name.length - 1; start >= 0; start--) {
-      if (start > 0 && node.name[start - 1] !== '.') continue;
-      if (node.name.length - start <= 63 && encoder.encode(node.name.slice(start)).length <= 63) {
-        boundaries.set(start, node.name.length);
+    for (let start = name.length - 1; start >= 0; start--) {
+      if (start > 0 && name[start - 1] !== '.') continue;
+      if (name.length - start <= 63 && encoder.encode(name.slice(start)).length <= 63) {
+        boundaries.set(start, name.length);
         continue;
       }
-      for (let end = start + 1; end < node.name.length - 1; end++) {
-        if (end - start > 63 || encoder.encode(node.name.slice(start, end)).length > 63) break;
-        if (node.name[end] === '.' && boundaries.has(end + 1)) {
+      for (let end = start + 1; end < name.length - 1; end++) {
+        if (end - start > 63 || encoder.encode(name.slice(start, end)).length > 63) break;
+        if (name[end] === '.' && boundaries.has(end + 1)) {
           boundaries.set(start, end);
         }
       }
     }
     if (!boundaries.has(0)) {
-      throw new Error('SHOW name cannot be split into identifiers of at most 63 bytes');
+      throw new Error(`${clause} name cannot be split into identifiers of at most 63 bytes`);
     }
     const segments: string[] = [];
-    for (let start = 0; start < node.name.length;) {
+    for (let start = 0; start < name.length;) {
       const end = boundaries.get(start)!;
-      // deparser-quoting-allow -- Collect raw SHOW segments before quoting each one below.
-      segments.push(node.name.slice(start, end));
+      segments.push(QuoteUtils.quoteIdentifier(name.slice(start, end)));
       start = end + 1;
     }
-    return `SHOW ${segments.map(part => QuoteUtils.quoteIdentifier(part)).join('.')}`;
+    return segments.join('.');
   }
 
   CreateSchemaStmt(node: t.CreateSchemaStmt, context: DeparserContext): string {
@@ -8791,9 +8794,15 @@ export class Deparser implements DeparserVisitor {
       if (node.objects && node.objects.length > 0) {
         const qualifiedKinds = ['OBJECT_TYPE', 'OBJECT_DOMAIN'];
         const objects = ListUtils.unwrapList(node.objects)
-          .map(obj => qualifiedKinds.includes(node.objtype) && (obj as any).List
-            ? ListUtils.unwrapList((obj as any).List.items).map((item: any) => this.visit(item, context)).join('.')
-            : this.visit(obj, context))
+          .map(obj => {
+            if (node.objtype === 'OBJECT_PARAMETER_ACL' && obj.String) {
+              return this.quoteParameterName(obj.String.sval, 'PARAMETER');
+            }
+            if (qualifiedKinds.includes(node.objtype) && obj.List) {
+              return ListUtils.unwrapList(obj.List.items).map(item => this.visit(item, context)).join('.');
+            }
+            return this.visit(obj, context);
+          })
           .join(', ');
         output.push(objects);
       }

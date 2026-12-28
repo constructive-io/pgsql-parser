@@ -25,6 +25,9 @@ it('misc-identifier-quoting-edge-cases', async () => {
   "misc/identifier-quoting-edge-cases-19.sql",
   "misc/identifier-quoting-edge-cases-20.sql",
   "misc/identifier-quoting-edge-cases-21.sql",
-  "misc/identifier-quoting-edge-cases-22.sql"
+  "misc/identifier-quoting-edge-cases-22.sql",
+  "misc/identifier-quoting-edge-cases-23.sql",
+  "misc/identifier-quoting-edge-cases-24.sql",
+  "misc/identifier-quoting-edge-cases-25.sql"
 ]);
 });

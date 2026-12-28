@@ -12,6 +12,8 @@ describe('identifier quoting in SQL statements', () => {
     ['named privileges', 'GRANT "a, b", "A" ON a TO b'],
     ['privilege keywords', 'GRANT SELECT, INSERT, REFERENCES (a), CREATE, TEMP ON a TO b'],
     ['alter system privilege', 'GRANT ALTER SYSTEM ON PARAMETER p TO b'],
+    ['long dotted parameter name', 'GRANT SET ON PARAMETER extension_parameter_namespace_long.long_parameter_identifier_example TO r'],
+    ['multiple quoted parameter names', 'REVOKE SET ON PARAMETER "a..b", "A"."x) y", my_ext."select" FROM r'],
     ['all privileges', 'GRANT ALL ON a TO b'],
     ['named grant option', 'GRANT r TO b WITH "a, b" TRUE'],
     ['named revoke option', 'REVOKE "A" OPTION FOR r FROM b'],
@@ -30,5 +32,10 @@ describe('identifier quoting in SQL statements', () => {
     ['symbolic type option arguments', 'CREATE TYPE t (commutator = ===, negator = !==)'],
   ])('round-trips %s', async (_description, sql) => {
     await expectParseDeparse(sql);
+  });
+
+  it('emits dotted parameter names as separate identifiers', async () => {
+    const sql = 'GRANT SET ON PARAMETER my_ext.my_param TO r';
+    expect(await expectParseDeparse(sql)).toBe(sql);
   });
 });
