@@ -45,6 +45,40 @@ function keywordValue(value: unknown, allowed: readonly string[], label: string)
   return keyword;
 }
 
+function keywordFor(value: string | undefined, keywords: Readonly<Record<string, string>>, label: string): string {
+  if (value === undefined || !Object.hasOwn(keywords, value)) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return keywords[value];
+}
+
+const persistenceKeywords = { p: '', t: 'TEMPORARY', u: 'UNLOGGED' };
+const identityWhenKeywords = { a: 'ALWAYS', d: 'BY DEFAULT' };
+const generatedKindKeywords = { s: 'STORED', v: 'VIRTUAL' };
+const foreignKeyMatchKeywords = { f: 'MATCH FULL', p: 'MATCH PARTIAL', s: '' };
+const foreignKeyActionKeywords = { a: '', r: 'RESTRICT', c: 'CASCADE', n: 'SET NULL', d: 'SET DEFAULT' };
+const partitionStrategyKeywords = {
+  PARTITION_STRATEGY_HASH: 'HASH',
+  PARTITION_STRATEGY_LIST: 'LIST',
+  PARTITION_STRATEGY_RANGE: 'RANGE'
+};
+const cteMaterializeKeywords = {
+  CTEMaterializeDefault: '',
+  CTEMaterializeAlways: 'MATERIALIZED',
+  CTEMaterializeNever: 'NOT MATERIALIZED'
+};
+const lockWaitKeywords = { LockWaitBlock: '', LockWaitSkip: 'SKIP LOCKED', LockWaitError: 'NOWAIT' };
+const jsonEncodingKeywords = {
+  JS_ENC_DEFAULT: '',
+  JS_ENC_UTF8: 'ENCODING UTF8',
+  JS_ENC_UTF16: 'ENCODING UTF16',
+  JS_ENC_UTF32: 'ENCODING UTF32'
+};
+
+function persistenceKeyword(relation: t.RangeVar | undefined): string {
+  return keywordFor(relation?.relpersistence || 'p', persistenceKeywords, 'relation persistence');
+}
+
 function validateOperatorName(name: string): string {
   if (!name || /[^~!@#%^&|`?+\-*/<>=]/.test(name) || name.includes('--') || name.includes('/*') ||
       (name.length > 1 && /[+-]$/.test(name) && !/[~!@#%^&|`?]/.test(name))) {
@@ -640,6 +674,10 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     if (node.intoClause) {
       output.push('INTO');
+      const persistence = persistenceKeyword(node.intoClause.rel);
+      if (persistence) {
+        output.push(persistence);
+      }
       output.push(this.IntoClause(node.intoClause, context));
     }
 
@@ -2591,10 +2629,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   CreateStmt(node: t.CreateStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE'];
 
-    if (node.relation && node.relation.relpersistence === 't') {
-      output.push('TEMPORARY');
-    } else if (node.relation && node.relation.relpersistence === 'u') {
-      output.push('UNLOGGED');
+    const persistence = persistenceKeyword(node.relation);
+    if (persistence) {
+      output.push(persistence);
     }
 
     if (node.if_not_exists) {
@@ -2654,33 +2691,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         output.push(context.parens(elementStrs.join(', ')));
       }
 
-      if (node.partbound.is_default) {
-        output.push('DEFAULT');
-      } else if (node.partbound.strategy === 'l' && node.partbound.listdatums) {
-        output.push('FOR VALUES IN');
-        const listValues = ListUtils.unwrapList(node.partbound.listdatums)
-          .map(datum => this.visit(datum, context))
-          .join(', ');
-        output.push(`(${listValues})`);
-      } else if (node.partbound.strategy === 'r' && (node.partbound.lowerdatums || node.partbound.upperdatums)) {
-        output.push('FOR VALUES FROM');
-        if (node.partbound.lowerdatums) {
-          const lowerValues = ListUtils.unwrapList(node.partbound.lowerdatums)
-            .map(datum => this.visit(datum, context))
-            .join(', ');
-          output.push(`(${lowerValues})`);
-        }
-        if (node.partbound.upperdatums) {
-          output.push('TO');
-          const upperValues = ListUtils.unwrapList(node.partbound.upperdatums)
-            .map(datum => this.visit(datum, context))
-            .join(', ');
-          output.push(`(${upperValues})`);
-        }
-      } else if (node.partbound.strategy === 'h') {
-        output.push('FOR VALUES WITH');
-        output.push(`(MODULUS ${node.partbound.modulus ?? 0}, REMAINDER ${node.partbound.remainder ?? 0})`);
-      }
+      output.push(this.partitionBound(node.partbound, context));
     } else if (node.inhRelations) {
       output.push('INHERITS');
       const inherits = ListUtils.unwrapList(node.inhRelations);
@@ -2690,17 +2701,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     if (node.partspec) {
       output.push('PARTITION BY');
-      switch (node.partspec.strategy) {
-      case 'PARTITION_STRATEGY_HASH':
-        output.push('HASH');
-        break;
-      case 'PARTITION_STRATEGY_LIST':
-        output.push('LIST');
-        break;
-      case 'PARTITION_STRATEGY_RANGE':
-        output.push('RANGE');
-        break;
-      }
+      output.push(keywordFor(node.partspec.strategy, partitionStrategyKeywords, 'partition strategy'));
       if (node.partspec.partParams && node.partspec.partParams.length > 0) {
         const partParams = ListUtils.unwrapList(node.partspec.partParams)
           .map(param => this.visit(param, context))
@@ -2871,24 +2872,16 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       break;
     case 'CONSTR_GENERATED':
       output.push('GENERATED');
-      if (node.generated_when === 'a') {
-        output.push('ALWAYS');
-      } else if (node.generated_when === 's') {
-        output.push('BY DEFAULT');
-      }
+      output.push(keywordFor(node.generated_when, { a: 'ALWAYS' }, 'generated column kind'));
       output.push('AS');
       if (node.raw_expr) {
         output.push(context.parens(this.visit(node.raw_expr, context)));
       }
-      output.push(node.generated_kind === 'v' ? 'VIRTUAL' : 'STORED');
+      output.push(keywordFor(node.generated_kind || 's', generatedKindKeywords, 'generated column storage'));
       break;
     case 'CONSTR_IDENTITY':
       output.push('GENERATED');
-      if (node.generated_when === 'a') {
-        output.push('ALWAYS');
-      } else if (node.generated_when === 'd' || node.generated_when === 's') {
-        output.push('BY DEFAULT');
-      }
+      output.push(keywordFor(node.generated_when, identityWhenKeywords, 'identity kind'));
       output.push('AS IDENTITY');
       if (node.options && node.options.length > 0) {
         const optionStrs = ListUtils.unwrapList(node.options)
@@ -3022,61 +3015,22 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
           output.push(`(${pkAttrs})`);
         }
       }
-      if (node.fk_matchtype && node.fk_matchtype !== 's') {
-        let matchClause = '';
-        switch (node.fk_matchtype) {
-        case 'f':
-          matchClause = 'MATCH FULL';
-          break;
-        case 'p':
-          matchClause = 'MATCH PARTIAL';
-          break;
-        }
+      const matchClause = keywordFor(node.fk_matchtype || 's', foreignKeyMatchKeywords, 'foreign key match type');
+      if (matchClause) {
         if (context.isPretty() && !context.isColumnConstraint) {
           output.push('\n' + context.indent(matchClause));
         } else {
           output.push(matchClause);
         }
       }
-      if (node.fk_upd_action && node.fk_upd_action !== 'a') {
-        let updateClause = 'ON UPDATE ';
-        switch (node.fk_upd_action) {
-        case 'r':
-          updateClause += 'RESTRICT';
-          break;
-        case 'c':
-          updateClause += 'CASCADE';
-          break;
-        case 'n':
-          updateClause += 'SET NULL';
-          break;
-        case 'd':
-          updateClause += 'SET DEFAULT';
-          break;
-        }
-        if (context.isPretty()) {
-          output.push('\n' + context.indent(updateClause));
-        } else {
-          output.push('ON UPDATE');
-          output.push(updateClause.replace('ON UPDATE ', ''));
-        }
+      const updateAction = keywordFor(node.fk_upd_action || 'a', foreignKeyActionKeywords, 'foreign key action');
+      if (updateAction) {
+        const updateClause = `ON UPDATE ${updateAction}`;
+        output.push(context.isPretty() ? '\n' + context.indent(updateClause) : updateClause);
       }
-      if (node.fk_del_action && node.fk_del_action !== 'a') {
-        let deleteClause = 'ON DELETE ';
-        switch (node.fk_del_action) {
-        case 'r':
-          deleteClause += 'RESTRICT';
-          break;
-        case 'c':
-          deleteClause += 'CASCADE';
-          break;
-        case 'n':
-          deleteClause += 'SET NULL';
-          break;
-        case 'd':
-          deleteClause += 'SET DEFAULT';
-          break;
-        }
+      const deleteAction = keywordFor(node.fk_del_action || 'a', foreignKeyActionKeywords, 'foreign key action');
+      if (deleteAction) {
+        let deleteClause = `ON DELETE ${deleteAction}`;
         if ((node.fk_del_action === 'n' || node.fk_del_action === 'd') && node.fk_del_set_cols && node.fk_del_set_cols.length > 0) {
           const setColumns = ListUtils.unwrapList(node.fk_del_set_cols)
             .map(column => {
@@ -3086,12 +3040,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
             .join(', ');
           deleteClause += ` (${setColumns})`;
         }
-        if (context.isPretty()) {
-          output.push('\n' + context.indent(deleteClause));
-        } else {
-          output.push('ON DELETE');
-          output.push(deleteClause.replace('ON DELETE ', ''));
-        }
+        output.push(context.isPretty() ? '\n' + context.indent(deleteClause) : deleteClause);
       }
       // PG18: constraints are enforced unless explicitly NOT ENFORCED
       // (libpg-query omits false booleans, so undefined means not enforced)
@@ -3481,11 +3430,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     output.push('AS');
 
-    // Handle materialization clauses
-    if (node.ctematerialized === 'CTEMaterializeNever') {
-      output.push('NOT MATERIALIZED');
-    } else if (node.ctematerialized === 'CTEMaterializeAlways') {
-      output.push('MATERIALIZED');
+    const materialized = keywordFor(node.ctematerialized || 'CTEMaterializeDefault', cteMaterializeKeywords, 'CTE materialization');
+    if (materialized) {
+      output.push(materialized);
     }
 
     if (node.ctequery) {
@@ -3557,10 +3504,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       output.push(relations);
     }
 
-    if (node.waitPolicy === 'LockWaitSkip') {
-      output.push('SKIP LOCKED');
-    } else if (node.waitPolicy === 'LockWaitError') {
-      output.push('NOWAIT');
+    const waitPolicy = keywordFor(node.waitPolicy || 'LockWaitBlock', lockWaitKeywords, 'lock wait policy');
+    if (waitPolicy) {
+      output.push(waitPolicy);
     }
 
     return output.join(' ');
@@ -3765,8 +3711,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       output.push('OR REPLACE');
     }
 
-    if (node.view && node.view.relpersistence === 't') {
-      output.push('TEMPORARY');
+    const persistence = persistenceKeyword(node.view);
+    if (persistence) {
+      output.push(persistence);
     }
 
     output.push('VIEW');
@@ -3958,6 +3905,24 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  private partitionBound(bound: t.PartitionBoundSpec, context: DeparserContext): string {
+    if (bound.is_default) {
+      return 'DEFAULT';
+    }
+    const values = (datums: t.Node[] | undefined): string =>
+      `(${ListUtils.unwrapList(datums).map(datum => this.visit(datum, context)).join(', ')})`;
+    switch (bound.strategy) {
+    case 'l':
+      return `FOR VALUES IN ${values(bound.listdatums)}`;
+    case 'r':
+      return `FOR VALUES FROM ${values(bound.lowerdatums)} TO ${values(bound.upperdatums)}`;
+    case 'h':
+      return `FOR VALUES WITH (MODULUS ${bound.modulus ?? 0}, REMAINDER ${bound.remainder ?? 0})`;
+    default:
+      throw new Error('Invalid partition bound strategy');
+    }
+  }
+
   PartitionCmd(node: t.PartitionCmd, context: DeparserContext): string {
     const output: string[] = [];
 
@@ -3970,33 +3935,7 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     if (node.bound) {
-      if (node.bound.strategy === 'l' && node.bound.listdatums) {
-        output.push('FOR VALUES IN');
-        const listValues = ListUtils.unwrapList(node.bound.listdatums)
-          .map(datum => this.visit(datum, context))
-          .join(', ');
-        output.push(`(${listValues})`);
-      } else if (node.bound.strategy === 'r' && (node.bound.lowerdatums || node.bound.upperdatums)) {
-        output.push('FOR VALUES FROM');
-        if (node.bound.lowerdatums) {
-          const lowerValues = ListUtils.unwrapList(node.bound.lowerdatums)
-            .map(datum => this.visit(datum, context))
-            .join(', ');
-          output.push(`(${lowerValues})`);
-        }
-        if (node.bound.upperdatums) {
-          output.push('TO');
-          const upperValues = ListUtils.unwrapList(node.bound.upperdatums)
-            .map(datum => this.visit(datum, context))
-            .join(', ');
-          output.push(`(${upperValues})`);
-        }
-      } else if (node.bound.strategy === 'h') {
-        output.push('FOR VALUES WITH');
-        output.push(`(MODULUS ${node.bound.modulus ?? 0}, REMAINDER ${node.bound.remainder ?? 0})`);
-      } else if (node.bound.is_default) {
-        output.push('DEFAULT');
-      }
+      output.push(this.partitionBound(node.bound, context));
     }
 
     return output.join(' ');
@@ -4383,6 +4322,8 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
                   }
                 }
                 transactionOptions.push(boolValue ? 'DEFERRABLE' : 'NOT DEFERRABLE');
+              } else {
+                throw new Error('Invalid transaction option');
               }
             }
           }
@@ -8963,6 +8904,8 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
               .join(', ');
             output.push(roles);
           }
+        } else {
+          throw new Error('Invalid default privileges option');
         }
       }
     }
@@ -9638,12 +9581,9 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   CreateSeqStmt(node: t.CreateSeqStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE'];
 
-    // Check if this is a temporary sequence
-    if (node.sequence) {
-      const seq = node.sequence as any;
-      if (seq.relpersistence === 't') {
-        output.push('TEMPORARY');
-      }
+    const persistence = persistenceKeyword(node.sequence);
+    if (persistence) {
+      output.push(persistence);
     }
 
     output.push('SEQUENCE');
@@ -9893,15 +9833,11 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
   CreateTableAsStmt(node: t.CreateTableAsStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE'];
 
-    if (node.objtype === 'OBJECT_MATVIEW') {
-      output.push('MATERIALIZED VIEW');
-    } else {
-      if (node.into && node.into.rel && node.into.rel.relpersistence === 't') {
-        output.push('TEMPORARY TABLE');
-      } else {
-        output.push('TABLE');
-      }
+    const persistence = persistenceKeyword(node.into?.rel);
+    if (persistence) {
+      output.push(persistence);
     }
+    output.push(node.objtype === 'OBJECT_MATVIEW' ? 'MATERIALIZED VIEW' : 'TABLE');
 
     if (node.if_not_exists) {
       output.push('IF NOT EXISTS');
@@ -10588,7 +10524,8 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
       output.push(operatorNumber.toString());
       if (node.name) {
         const opClassContext = context.spawn('CreateOpClassItem');
-        output.push(this.ObjectWithArgs(node.name, opClassContext));
+        const args = this.ObjectWithArgs({ ...node.name, objname: undefined }, opClassContext);
+        output.push(this.qualifiedOperatorName(node.name.objname) + args);
       }
     } else if (node.itemtype === 2) {
       output.push('FUNCTION');
@@ -10599,11 +10536,13 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
         const opClassContext = context.spawn('CreateOpClassItem');
         output.push(this.ObjectWithArgs(node.name, opClassContext));
       }
-    }else if (node.itemtype === 3) {
+    } else if (node.itemtype === 3) {
       output.push('STORAGE');
       if (node.storedtype) {
         output.push(this.TypeName(node.storedtype, context));
       }
+    } else {
+      throw new Error('Invalid operator class item type');
     }
 
     if (node.order_family && node.order_family.length > 0) {
@@ -10790,19 +10729,8 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     if (!format || !format.format_type || format.format_type === 'JS_FORMAT_DEFAULT') {
       return null;
     }
-    const parts = ['FORMAT JSON'];
-    switch (format.encoding) {
-    case 'JS_ENC_UTF8':
-      parts.push('ENCODING UTF8');
-      break;
-    case 'JS_ENC_UTF16':
-      parts.push('ENCODING UTF16');
-      break;
-    case 'JS_ENC_UTF32':
-      parts.push('ENCODING UTF32');
-      break;
-    }
-    return parts.join(' ');
+    const encoding = keywordFor(format.encoding || 'JS_ENC_DEFAULT', jsonEncodingKeywords, 'JSON encoding');
+    return encoding ? `FORMAT JSON ${encoding}` : 'FORMAT JSON';
   }
 
   private formatJsonOutput(output: t.JsonOutput | undefined, context: DeparserContext): string | null {

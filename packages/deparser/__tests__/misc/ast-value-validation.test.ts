@@ -165,3 +165,15 @@ describe('AST operator class items', () => {
     expectRejected(sql, 'sval', '<', '< x');
   });
 });
+
+describe('relation persistence', () => {
+  it.each([
+    'CREATE UNLOGGED SEQUENCE s',
+    'CREATE UNLOGGED TABLE t AS SELECT 1',
+    'CREATE UNLOGGED MATERIALIZED VIEW m AS SELECT 1',
+    'SELECT 1 INTO TEMPORARY t',
+    'SELECT 1 INTO UNLOGGED t',
+  ])('keeps the persistence keyword in %s', sql => {
+    expect(deparseSync(parseSync(sql)).replace(/\s+/g, ' ')).toBe(sql);
+  });
+});

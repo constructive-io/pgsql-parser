@@ -28,7 +28,6 @@
     "postgres_regress/copy2-106.sql"
   ],
   "postgres_regress/copyselect.sql": [
-    "postgres_regress/copyselect-18.sql",
     "postgres_regress/copyselect-24.sql"
   ],
   "postgres_regress/database.sql": [
@@ -109,8 +108,7 @@
     "postgres_regress/sequence-33.sql",
     "postgres_regress/sequence-34.sql",
     "postgres_regress/sequence-35.sql",
-    "postgres_regress/sequence-36.sql",
-    "postgres_regress/sequence-154.sql"
+    "postgres_regress/sequence-36.sql"
   ],
   "postgres_regress/stats_ext.sql": [
     "postgres_regress/stats_ext-41.sql"
