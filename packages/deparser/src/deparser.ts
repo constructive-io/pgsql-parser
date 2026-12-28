@@ -960,7 +960,9 @@ export class Deparser implements DeparserVisitor {
     }
 
     const [operator] = name as any[];
-    return operator.String ? operator.String.sval || operator.String.str || '' : this.visit(operator, context);
+    return operator.String
+      ? QuoteUtils.operatorOrIdentifier(operator.String.sval || operator.String.str || '')
+      : this.visit(operator, context);
   }
 
   private getOperatorPrecedence(operator: string): number {
@@ -2001,7 +2003,7 @@ export class Deparser implements DeparserVisitor {
       const [catalog, type] = names;
 
       if (catalog === 'pg_catalog') {
-        let typeName = `${catalog}.${type}`;
+        let typeName = `${catalog}.${QuoteUtils.quoteIdentifierAfterDot(type)}`;
 
         if (type === 'char') {
           typeName = `${catalog}.${QuoteUtils.quoteIdentifier(type)}`;
@@ -2789,7 +2791,7 @@ export class Deparser implements DeparserVisitor {
     }
 
     if (node.storage_name) {
-      output.push('STORAGE', node.storage_name.toUpperCase());
+      output.push('STORAGE', QuoteUtils.keywordOrIdentifier(node.storage_name, ['default']));
     }
 
     if (node.compression) {
@@ -3168,16 +3170,13 @@ export class Deparser implements DeparserVisitor {
             const elemList = ListUtils.unwrapList(elem);
             if (elemList.length >= 2) {
               const column = this.visit(elemList[0], context);
-              // Extract operator string from nested List structure
               const operatorNode = elemList[1];
               let operator = '';
               if (this.getNodeType(operatorNode) === 'List') {
                 const operatorList = ListUtils.unwrapList(operatorNode);
-                if (operatorList.length > 0 && operatorList[0].String) {
-                  operator = operatorList[0].String.sval;
-                }
+                operator = this.deparseOperatorName(operatorList, context);
               } else if (operatorNode.String) {
-                operator = operatorNode.String.sval;
+                operator = QuoteUtils.operatorOrIdentifier(operatorNode.String.sval);
               } else {
                 operator = this.visit(operatorNode, context);
               }
@@ -4441,36 +4440,39 @@ export class Deparser implements DeparserVisitor {
     if (node.name === 'all') {
       return 'SHOW ALL';
     }
-    const parts = node.name.split('.');
+    return `SHOW ${this.quoteParameterName(node.name, 'SHOW')}`;
+  }
+
+  private quoteParameterName(name: string, clause: 'SHOW' | 'PARAMETER'): string {
+    const parts = name.split('.');
     if (!parts.some(part => !part)) {
-      return `SHOW ${parts.map(part => QuoteUtils.quoteIdentifier(part)).join('.')}`;
+      return parts.map(part => QuoteUtils.quoteIdentifier(part)).join('.');
     }
     const encoder = new TextEncoder();
     const boundaries = new Map<number, number>();
-    for (let start = node.name.length - 1; start >= 0; start--) {
-      if (start > 0 && node.name[start - 1] !== '.') continue;
-      if (node.name.length - start <= 63 && encoder.encode(node.name.slice(start)).length <= 63) {
-        boundaries.set(start, node.name.length);
+    for (let start = name.length - 1; start >= 0; start--) {
+      if (start > 0 && name[start - 1] !== '.') continue;
+      if (name.length - start <= 63 && encoder.encode(name.slice(start)).length <= 63) {
+        boundaries.set(start, name.length);
         continue;
       }
-      for (let end = start + 1; end < node.name.length - 1; end++) {
-        if (end - start > 63 || encoder.encode(node.name.slice(start, end)).length > 63) break;
-        if (node.name[end] === '.' && boundaries.has(end + 1)) {
+      for (let end = start + 1; end < name.length - 1; end++) {
+        if (end - start > 63 || encoder.encode(name.slice(start, end)).length > 63) break;
+        if (name[end] === '.' && boundaries.has(end + 1)) {
           boundaries.set(start, end);
         }
       }
     }
     if (!boundaries.has(0)) {
-      throw new Error('SHOW name cannot be split into identifiers of at most 63 bytes');
+      throw new Error(`${clause} name cannot be split into identifiers of at most 63 bytes`);
     }
     const segments: string[] = [];
-    for (let start = 0; start < node.name.length;) {
+    for (let start = 0; start < name.length;) {
       const end = boundaries.get(start)!;
-      // deparser-quoting-allow -- Collect raw SHOW segments before quoting each one below.
-      segments.push(node.name.slice(start, end));
+      segments.push(QuoteUtils.quoteIdentifier(name.slice(start, end)));
       start = end + 1;
     }
-    return `SHOW ${segments.map(part => QuoteUtils.quoteIdentifier(part)).join('.')}`;
+    return segments.join('.');
   }
 
   CreateSchemaStmt(node: t.CreateSchemaStmt, context: DeparserContext): string {
@@ -4798,7 +4800,7 @@ export class Deparser implements DeparserVisitor {
           if (objList && objList.List && objList.List.items) {
             const items = objList.List.items.map((item: any) => {
               if (item.String && item.String.sval) {
-                return item.String.sval;
+                return QuoteUtils.quoteIdentifier(item.String.sval);
               }
               return this.visit(item, context);
             }).filter((name: string) => name && name.trim());
@@ -5953,7 +5955,7 @@ export class Deparser implements DeparserVisitor {
         const listItems = ListUtils.unwrapList(listData.items);
         const preservedName = this.preserveOperatorDefElemCase(node.defname);
         if (listItems.length === 1 && listItems[0].String) {
-          return `${preservedName} = ${listItems[0].String.sval}`;
+          return `${preservedName} = ${QuoteUtils.operatorOrIdentifier(listItems[0].String.sval)}`;
         }
         if (listItems.length > 1 && listItems.every((item: any) => item.String)) {
           return `${preservedName} = OPERATOR(${this.qualifiedOperatorName(listItems)})`;
@@ -6286,6 +6288,13 @@ export class Deparser implements DeparserVisitor {
         if (node.defname === 'language') {
           return `LANGUAGE ${QuoteUtils.quoteIdentifier(argValue)}`;
         }
+        if (node.defname === 'parallel') {
+          return `PARALLEL ${QuoteUtils.quoteIdentifier(argValue)}`;
+        }
+        if (node.defname === 'support' && 'List' in node.arg) {
+          const parts = ListUtils.unwrapList(node.arg.List.items).map(item => item.String.sval);
+          return `SUPPORT ${QuoteUtils.quoteDottedName(parts)}`;
+        }
         if (node.defname === 'volatility') {
           return argValue.toUpperCase();
         }
@@ -6459,21 +6468,9 @@ export class Deparser implements DeparserVisitor {
       if (context.parentNodeTypes.includes('DefineStmt')) {
         const preservedName = this.preserveOperatorDefElemCase(node.defname);
 
-        // Handle operator arguments that should be Lists vs TypeNames
         if (['commutator', 'negator'].includes(node.defname.toLowerCase())) {
-          if (node.arg) {
-            // For commutator/negator, preserve the original operator symbol without quotes
-            if (node.arg && this.getNodeType(node.arg) === 'List') {
-              const listData = this.getNodeData(node.arg);
-              const listItems = ListUtils.unwrapList(listData.items);
-              if (listItems.length === 1 && listItems[0].String) {
-                return `${preservedName} = ${listItems[0].String.sval}`;
-              }
-            }
-            const unquotedValue = argValue.replace(/^"(.*)"$/, '$1');
-            return `${preservedName} = ${unquotedValue}`;
-          }
-          return preservedName;
+          const value = 'String' in node.arg ? QuoteUtils.formatEString(argValue) : argValue;
+          return `${preservedName} = ${value}`;
         }
 
         // Handle boolean flags (no arguments) - preserve quoted case
@@ -8791,13 +8788,21 @@ export class Deparser implements DeparserVisitor {
         output.push('FOREIGN', 'SERVER');
       } else if (node.objtype === 'OBJECT_DATABASE') {
         output.push('DATABASE');
+      } else if (node.objtype === 'OBJECT_PARAMETER_ACL') {
+        output.push('PARAMETER');
       }
       if (node.objects && node.objects.length > 0) {
         const qualifiedKinds = ['OBJECT_TYPE', 'OBJECT_DOMAIN'];
         const objects = ListUtils.unwrapList(node.objects)
-          .map(obj => qualifiedKinds.includes(node.objtype) && (obj as any).List
-            ? ListUtils.unwrapList((obj as any).List.items).map((item: any) => this.visit(item, context)).join('.')
-            : this.visit(obj, context))
+          .map(obj => {
+            if (node.objtype === 'OBJECT_PARAMETER_ACL' && obj.String) {
+              return this.quoteParameterName(obj.String.sval, 'PARAMETER');
+            }
+            if (qualifiedKinds.includes(node.objtype) && obj.List) {
+              return ListUtils.unwrapList(obj.List.items).map(item => this.visit(item, context)).join('.');
+            }
+            return this.visit(obj, context);
+          })
           .join(', ');
         output.push(objects);
       }
@@ -8881,6 +8886,7 @@ export class Deparser implements DeparserVisitor {
 
   GrantRoleStmt(node: t.GrantRoleStmt, context: DeparserContext): string {
     const output: string[] = [];
+    const optionKeywords = ['admin', 'inherit', 'set'];
 
     const options = ListUtils.unwrapList(node.opt)
       .map(opt => opt.DefElem)
@@ -8906,8 +8912,7 @@ export class Deparser implements DeparserVisitor {
     } else {
       output.push('REVOKE');
       if (options.length > 0) {
-        // deparser-quoting-allow -- Role grant options are grammar keywords (ADMIN, INHERIT, SET).
-        output.push(`${options[0].defname.toUpperCase()} OPTION FOR`);
+        output.push(`${QuoteUtils.keywordOrIdentifier(options[0].defname, optionKeywords)} OPTION FOR`);
       }
       output.push(roles, 'FROM');
     }
@@ -8921,8 +8926,7 @@ export class Deparser implements DeparserVisitor {
 
     if (node.is_grant && options.length > 0) {
       const withOptions = options.map(opt =>
-        // deparser-quoting-allow -- Role grant options are grammar keywords (ADMIN, INHERIT, SET).
-        `${opt.defname.toUpperCase()} ${optionValue(opt) ? 'TRUE' : 'FALSE'}`
+        `${QuoteUtils.keywordOrIdentifier(opt.defname, optionKeywords)} ${optionValue(opt) ? 'TRUE' : 'FALSE'}`
       );
       output.push('WITH', withOptions.join(', '));
     }
@@ -10147,8 +10151,7 @@ export class Deparser implements DeparserVisitor {
     const output: string[] = [];
 
     if (node.priv_name) {
-      // deparser-quoting-allow -- AccessPriv renders privilege keywords, not the role grants handled by GrantRoleStmt.
-      output.push(node.priv_name.toUpperCase());
+      output.push(QuoteUtils.keywordOrIdentifier(node.priv_name, ['select', 'references', 'create', 'alter system']));
     } else {
       output.push('ALL');
     }
@@ -10210,23 +10213,15 @@ export class Deparser implements DeparserVisitor {
               if ((defName.toLowerCase() === 'commutator' || defName.toLowerCase() === 'negator') && defValue.List) {
                 const listItems = ListUtils.unwrapList(defValue.List.items);
                 if (listItems.length === 1 && listItems[0].String) {
-                  return `${preservedDefName} = ${listItems[0].String.sval}`;
+                  return `${preservedDefName} = ${QuoteUtils.operatorOrIdentifier(listItems[0].String.sval)}`;
                 }
                 if (listItems.length > 1 && listItems.every(item => item.String)) {
                   return `${preservedDefName} = OPERATOR(${this.qualifiedOperatorName(listItems)})`;
                 }
               }
-              // For commutator/negator, we already handled them above
-              if ((defName.toLowerCase() === 'commutator' || defName.toLowerCase() === 'negator')) {
-                return `${preservedDefName} = ${this.visit(defValue, context)}`;
-              }
               return `${preservedDefName} = ${this.visit(defValue, context)}`;
             } else if (defName && !defValue) {
-              // Handle boolean flags like HASHES, MERGES - preserve original case
-              if (defName === 'Hashes' || defName === 'Merges') {
-                return QuoteUtils.quoteIdentifier(defName);
-              }
-              return this.preserveOperatorDefElemCase(defName).toUpperCase();
+              return QuoteUtils.keywordOrIdentifier(defName);
             }
           }
           return this.visit(def, context);

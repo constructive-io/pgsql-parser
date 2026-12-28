@@ -9,12 +9,12 @@ const identifierFields = new Set(`
   new_tablespacename newname newschema orig_tablespacename plan_name plname policy_name
   polname portalname priv_name pubname refname relname remote_schema resname returningNewAlias
   returningOldAlias rolename rulename savepoint_name schemaname search_seq_column
-  server_name servername stxname subname tableSpace tableSpaceName tablespacename trigname typname
+  server_name servername storage_name stxname subname tableSpace tableSpaceName tablespacename trigname typname
 `.trim().split(/\s+/));
 
 const stringMethods = new Set([
   'at', 'charAt', 'concat', 'filter', 'join', 'normalize', 'replace', 'replaceAll',
-  'slice', 'substring', 'toLowerCase', 'toString', 'toUpperCase', 'trim',
+  'slice', 'split', 'substring', 'toLowerCase', 'toString', 'toUpperCase', 'trim',
 ]);
 const wrappers = new Set([
   'ChainExpression', 'TSAsExpression', 'TSNonNullExpression',
@@ -40,6 +40,26 @@ function endsQuote(value) {
   return typeof value === 'string' && value.endsWith('"');
 }
 
+function writeValue(ref) {
+  const value = ref.writeExpr;
+  if (value.type !== 'ArrayExpression') return value;
+  const binding = ref.identifier.parent;
+  const element = binding.type === 'AssignmentPattern' ? binding : ref.identifier;
+  const pattern = element.parent;
+  if (pattern.type !== 'ArrayPattern') return value;
+  const initializer = pattern.parent.init ?? pattern.parent.right;
+  if (value !== initializer) return value;
+  const index = pattern.elements.indexOf(element);
+  if (index < 0 || value.elements.slice(0, index + 1).some(item => item?.type === 'SpreadElement')) return value;
+  return value.elements[index];
+}
+
+function stripsIdentifierQuotes(node) {
+  const [pattern, replacement] = node.arguments;
+  const regex = pattern?.regex?.pattern;
+  return regex?.startsWith('^"(') && regex.endsWith(')"$') && replacement?.value === '$1';
+}
+
 module.exports = {
   meta: {
     type: 'problem',
@@ -47,6 +67,7 @@ module.exports = {
     messages: {
       raw: 'SQL output uses the AST field "{{field}}" without identifier quoting. Use QuoteUtils at the identifier boundary.',
       manual: 'Do not wrap interpolated values in double quotes. Use QuoteUtils.quoteIdentifierAlways (or a context-appropriate helper).',
+      strip: 'Do not strip identifier quotes from SQL output. Preserve the rendered identifier or re-quote it at the output boundary.',
       reason: 'A deparser-quoting-allow comment must be followed by "--" and a reason.',
     },
   },
@@ -103,7 +124,8 @@ module.exports = {
       case 'MemberExpression': {
         const field = memberName(node);
         if (identifierFields.has(field)) raw(field);
-        else if (field === 'String' || field === 'str' || field === 'sval' ||
+        else if (field === 'String' || field === 'str' || field === 'sval' || field === 'List' ||
+            (field === 'items' && memberName(node.object) === 'List') ||
             (node.computed && typeof field !== 'string')) visit(node.object);
         break;
       }
@@ -123,7 +145,7 @@ module.exports = {
           }
         }
         for (const ref of variable?.references ?? []) {
-          if (ref.identifier.range[0] < node.range[0] && ref.writeExpr) visit(ref.writeExpr, true);
+          if (ref.identifier.range[0] < node.range[0] && ref.writeExpr) visit(writeValue(ref), true);
         }
         break;
       }
@@ -152,7 +174,9 @@ module.exports = {
         break;
       case 'CallExpression': {
         const method = memberName(node.callee);
-        if (stringMethods.has(method)) {
+        if ((method === 'replace' || method === 'replaceAll') && stripsIdentifierQuotes(node)) {
+          report(nested ? sink : node, 'strip');
+        } else if (stringMethods.has(method)) {
           visit(node.callee.object);
           if (method === 'concat') node.arguments.forEach(child => visit(child));
         } else if (method === 'map' || method === 'flatMap') {
