@@ -2481,6 +2481,23 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return node.items.map((item: any) => this.visit(item, context)).join(', ');
   }
 
+  private tableOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    // WITH clause options - no quotes, compact formatting
+    const relOptName = node.defnamespace
+      ? `${QuoteUtils.quoteIdentifier(node.defnamespace)}.${QuoteUtils.quoteIdentifier(node.defname)}`
+      : QuoteUtils.quoteIdentifier(node.defname);
+    // For numeric values, use the raw value without quotes
+    if (node.arg && this.getNodeType(node.arg) === 'Integer') {
+      const integerData = this.getNodeData(node.arg);
+      return `${relOptName}=${formatInteger(integerData.ival)}`;
+    }
+    return `${relOptName}=${this.formatOptionValue(node.arg, argValue)}`;
+  }
+
   CreateStmt(node: t.CreateStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE'];
 
@@ -3649,6 +3666,22 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  private viewOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    // WITH options - don't quote numeric values
+    const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+    if (typeof argValue === 'string' && /^\d+$/.test(argValue)) {
+      return `${quotedDefname}=${argValue}`;
+    }
+    const quotedValue = typeof argValue === 'string'
+      ? QuoteUtils.escape(argValue)
+      : argValue;
+    return `${quotedDefname} = ${quotedValue}`;
+  }
+
   ViewStmt(node: t.ViewStmt, context: DeparserContext): string {
     const output: string[] = [];
 
@@ -3698,6 +3731,15 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     return output.join(' ');
+  }
+
+  private indexOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    // WITH clause options - no quotes, compact formatting
+    return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${this.formatOptionValue(node.arg, argValue)}`;
   }
 
   IndexStmt(node: t.IndexStmt, context: DeparserContext): string {
@@ -3767,6 +3809,15 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     return output.join(' ');
+  }
+
+  private indexElemOption(node: t.DefElem, context: DeparserContext): string {
+    // opclassopts - preserve string values as strings
+    if (node.arg && this.getNodeType(node.arg) === 'String') {
+      const stringData = this.getNodeData(node.arg);
+      return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${QuoteUtils.escape(stringData.sval)}`;
+    }
+    return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${this.formatOptionValue(node.arg, this.visit(node.arg, context.spawn('DefElem')))}`;
   }
 
   IndexElem(node: t.IndexElem, context: DeparserContext): string {
@@ -4630,6 +4681,36 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  private copyOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+    const optName = quotedDefname === node.defname ? quotedDefname.toUpperCase() : quotedDefname;
+    const copyArgType = this.getNodeType(node.arg);
+    if (copyArgType === 'Boolean' && this.getNodeData(node.arg).boolval !== false) {
+      return optName;
+    }
+    if (copyArgType === 'List') {
+      const items = ListUtils.unwrapList(this.getNodeData(node.arg).items)
+        .map(item => this.visit(item, context));
+      return `${optName} (${items.join(', ')})`;
+    }
+    if (copyArgType === 'String') {
+      const sval: string = this.getNodeData(node.arg).sval;
+      if (node.defname === 'format') {
+        // COPY accepts nonreserved words (including binary) or string literals.
+        const value = sval && QuoteUtils.quoteIdentifierTypeName(sval) === sval
+          ? sval
+          : QuoteUtils.formatEString(sval);
+        return `${optName} ${value}`;
+      }
+      return `${optName} ${QuoteUtils.escape(sval)}`;
+    }
+    return `${optName} ${argValue}`;
+  }
+
   CopyStmt(node: t.CopyStmt, context: DeparserContext): string {
     const output: string[] = ['COPY'];
 
@@ -4720,6 +4801,20 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     return output.join(' ');
+  }
+
+  private relOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    const optionName = node.defnamespace
+      ? `${QuoteUtils.quoteIdentifier(node.defnamespace)}.${QuoteUtils.quoteIdentifier(node.defname)}`
+      : QuoteUtils.quoteIdentifier(node.defname);
+    if (node.arg && this.getNodeType(node.arg) === 'TypeName') {
+      return `${optionName} = ${argValue}`;
+    }
+    return `${optionName} = ${this.formatOptionValue(node.arg, argValue)}`;
   }
 
   AlterTableCmd(node: t.AlterTableCmd, context: DeparserContext): string {
@@ -5389,6 +5484,92 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  private functionOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    if (node.defname === 'as') {
+      // Handle List type (multiple function body strings)
+      if (node.arg && (node.arg as any).List) {
+        const listNode = (node.arg as any).List;
+        const listItems = listNode.items || [];
+        const bodyParts = listItems.map((item: any) => {
+          if (item.String) {
+            return item.String.sval;
+          }
+          return this.visit(item, context);
+        });
+
+        if (bodyParts.length === 1) {
+          const body = bodyParts[0];
+          const delimiter = this.getFunctionDelimiter(body);
+          return `AS ${delimiter}${body}${delimiter}`;
+        } else {
+          return `AS ${bodyParts.map((part: string) => {
+            const delimiter = this.getFunctionDelimiter(part);
+            return `${delimiter}${part}${delimiter}`;
+          }).join(', ')}`;
+        }
+      }
+      // Handle Array type (legacy support)
+      else if (Array.isArray(argValue)) {
+        const bodyParts = argValue;
+        if (bodyParts.length === 1) {
+          const body = bodyParts[0];
+          const delimiter = this.getFunctionDelimiter(body);
+          return `AS ${delimiter}${body}${delimiter}`;
+        } else {
+          return `AS ${bodyParts.map(part => {
+            const delimiter = this.getFunctionDelimiter(part);
+            return `${delimiter}${part}${delimiter}`;
+          }).join(', ')}`;
+        }
+      }
+      // Handle String type (single function body)
+      else {
+        const delimiter = this.getFunctionDelimiter(argValue);
+        return `AS ${delimiter}${argValue}${delimiter}`;
+      }
+    }
+    if (node.defname === 'language') {
+      return `LANGUAGE ${QuoteUtils.quoteIdentifier(argValue)}`;
+    }
+    if (node.defname === 'parallel') {
+      return `PARALLEL ${QuoteUtils.quoteIdentifier(argValue)}`;
+    }
+    if (node.defname === 'support' && 'List' in node.arg) {
+      const parts = ListUtils.unwrapList(node.arg.List.items).map(item => item.String.sval);
+      return `SUPPORT ${QuoteUtils.quoteDottedName(parts)}`;
+    }
+    if (node.defname === 'volatility') {
+      return keywordValue(this.stringValue(node.arg), ['IMMUTABLE', 'STABLE', 'VOLATILE'], 'function volatility');
+    }
+    if (node.defname === 'strict') {
+      return argValue === 'true' ? 'STRICT' : 'CALLED ON NULL INPUT';
+    }
+    if (node.defname === 'security') {
+      return argValue === 'true' ? 'SECURITY DEFINER' : 'SECURITY INVOKER';
+    }
+    if (node.defname === 'leakproof') {
+      return argValue === 'true' ? 'LEAKPROOF' : 'NOT LEAKPROOF';
+    }
+    if (node.defname === 'cost') {
+      return `COST ${argValue}`;
+    }
+    if (node.defname === 'rows') {
+      return `ROWS ${argValue}`;
+    }
+    if (node.defname === 'window') {
+      return argValue === 'true' ? 'WINDOW' : '';
+    }
+    if (node.defname === 'set') {
+      return this.visit(node.arg, context);
+    }
+    // deparser-quoting-allow -- Function alteration attributes are grammar keywords.
+    return `${node.defname.toUpperCase()} ${argValue}`;
+  }
+
   CreateFunctionStmt(node: t.CreateFunctionStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE'];
 
@@ -5599,6 +5780,84 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  private roleOption(node: t.DefElem, context: DeparserContext): string {
+    if (node.defname === 'password') {
+      if (!node.arg) {
+        return 'PASSWORD NULL';
+      }
+      return `PASSWORD ${this.quoteDefElemArg(node.arg, this.optionArg(node, context))}`;
+    }
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    if (node.defname === 'rolemembers') {
+      // Handle List of RoleSpec nodes for GROUP statements
+      if (node.arg && this.getNodeType(node.arg) === 'List') {
+        const listData = this.getNodeData(node.arg);
+        const listItems = ListUtils.unwrapList(listData.items);
+        const roleNames = listItems.map(item => this.visit(item, context));
+
+        if (context.parentNodeType === 'CreateRoleStmt') {
+          return `ROLE ${roleNames.join(', ')}`;
+        } else {
+          // AlterRoleStmt - use ADD USER syntax
+          return `ADD USER ${roleNames.join(', ')}`;
+        }
+      }
+    }
+    if (node.defname === 'addroleto') {
+      // Handle List of RoleSpec nodes for IN ROLE statements
+      if (node.arg && this.getNodeType(node.arg) === 'List') {
+        const listData = this.getNodeData(node.arg);
+        const listItems = ListUtils.unwrapList(listData.items);
+        const roleNames = listItems.map(item => this.visit(item, context));
+        return `IN ROLE ${roleNames.join(', ')}`;
+      }
+    }
+
+    if (node.defname === 'validUntil') {
+      const quotedValue = this.quoteDefElemArg(node.arg, argValue);
+      return `VALID UNTIL ${quotedValue}`;
+    }
+
+    if (node.defname === 'adminmembers') {
+      return `ADMIN ${argValue}`;
+    }
+
+    if (node.defname === 'connectionlimit') {
+      return `CONNECTION LIMIT ${argValue}`;
+    }
+
+    if (node.defname === 'sysid') {
+      return `SYSID ${argValue}`;
+    }
+
+    if (String(argValue) === 'true') {
+      // Handle special cases where the positive form has a different name
+      if (node.defname === 'isreplication') {
+        return 'REPLICATION';
+      }
+      if (node.defname === 'canlogin') {
+        return 'LOGIN';
+      }
+      // deparser-quoting-allow -- Boolean role options are grammar keywords.
+      return node.defname.toUpperCase();
+    } else if (String(argValue) === 'false') {
+      // Handle special cases where the negative form has a different name
+      if (node.defname === 'canlogin') {
+        return 'NOLOGIN';
+      }
+      if (node.defname === 'isreplication') {
+        return 'NOREPLICATION';
+      }
+      // deparser-quoting-allow -- Boolean role options are grammar keywords.
+      return `NO${node.defname.toUpperCase()}`;
+    }
+
+    return this.defaultOption(node, argValue);
+  }
+
   CreateRoleStmt(node: t.CreateRoleStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE'];
 
@@ -5638,595 +5897,87 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     if (!node.defname) {
       return '';
     }
-
-    // Handle CREATE OPERATOR commutator/negator - MUST be first to prevent quoting
-    if (context.parentNodeType === 'DefineStmt' &&
-        ['commutator', 'negator'].includes(node.defname.toLowerCase())) {
-      if (node.arg && this.getNodeType(node.arg) === 'List') {
-        const listData = this.getNodeData(node.arg);
-        const listItems = ListUtils.unwrapList(listData.items);
-        const preservedName = this.preserveOperatorDefElemCase(node.defname);
-        if (listItems.length > 0 && listItems.every((item: any) => item.String)) {
-          return `${preservedName} = ${this.deparseOperatorName(listItems, context)}`;
-        }
-      }
+    if (context.alterColumnOptions || context.alterTableOptions) {
+      return this.genericOption(node, context);
     }
 
-    // Handle IndexElem opclassopts - MUST be first to preserve string types
-    if (context.parentNodeType === 'IndexElem') {
-      if (node.arg && this.getNodeType(node.arg) === 'String') {
-        const stringData = this.getNodeData(node.arg);
-        return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${QuoteUtils.escape(stringData.sval)}`;
-      }
-      return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${this.formatOptionValue(node.arg, this.visit(node.arg, context.spawn('DefElem')))}`;
+    // Each statement formats its own options; the formatter lives next to the statement.
+    switch (context.parentNodeType) {
+    case 'DefineStmt':
+      return this.defineStmtOption(node, context);
+    case 'IndexElem':
+      return this.indexElemOption(node, context);
+    case 'CreateFdwStmt':
+    case 'AlterFdwStmt':
+    case 'CreateForeignServerStmt':
+    case 'AlterForeignServerStmt':
+    case 'CreateUserMappingStmt':
+    case 'AlterUserMappingStmt':
+    case 'ColumnDef':
+    case 'CreateForeignTableStmt':
+    case 'ImportForeignSchemaStmt':
+      return this.genericOption(node, context);
+    case 'CreateSeqStmt':
+    case 'AlterSeqStmt':
+      return this.sequenceOption(node, context);
+    case 'CreateRoleStmt':
+    case 'AlterRoleStmt':
+      return this.roleOption(node, context);
+    case 'AlterOperatorStmt':
+      return this.alterOperatorOption(node, context);
+    case 'CreatedbStmt':
+    case 'DropdbStmt':
+      return this.databaseOption(node, context);
+    case 'ExplainStmt':
+      return this.explainOption(node, context);
+    case 'DoStmt':
+      return this.doOption(node, context);
+    case 'CreateFunctionStmt':
+    case 'AlterFunctionStmt':
+      return this.functionOption(node, context);
+    case 'CreateExtensionStmt':
+    case 'AlterExtensionStmt':
+      return this.extensionOption(node, context);
+    case 'IndexStmt':
+      return this.indexOption(node, context);
+    case 'CreateStmt':
+      return this.tableOption(node, context);
+    case 'CreateEventTrigStmt':
+      return this.eventTriggerOption(node, context);
+    case 'AlterTableCmd':
+    case 'AlterTableStmt':
+      return this.relOption(node, context);
+    case 'ViewStmt':
+      return this.viewOption(node, context);
+    case 'CopyStmt':
+      return this.copyOption(node, context);
     }
 
-    // Handle CREATE OPERATOR boolean flags - MUST be first to preserve case
-    if (context.parentNodeType === 'DefineStmt' &&
-            ['hashes', 'merges'].includes(node.defname.toLowerCase()) && !node.arg) {
-      if (node.defname !== node.defname.toLowerCase() && node.defname !== node.defname.toUpperCase()) {
-        return QuoteUtils.quoteIdentifier(node.defname);
-      }
-      // deparser-quoting-allow -- Only the HASHES and MERGES grammar flags reach this branch.
-      return node.defname.charAt(0).toUpperCase() + node.defname.slice(1).toLowerCase();
+    if (!node.arg) {
+      return this.bareOption(node);
     }
+    return this.defaultOption(node, this.optionArg(node, context));
+  }
 
-    // Handle FDW-related statements and ALTER OPTIONS that use space format for options
-    if (context.parentNodeType === 'AlterFdwStmt' || context.parentNodeType === 'CreateFdwStmt' || context.parentNodeType === 'CreateForeignServerStmt' || context.parentNodeType === 'AlterForeignServerStmt' || context.parentNodeType === 'CreateUserMappingStmt' || context.parentNodeType === 'AlterUserMappingStmt' || context.parentNodeType === 'ColumnDef' || context.parentNodeType === 'CreateForeignTableStmt' || context.parentNodeType === 'ImportForeignSchemaStmt' || context.alterColumnOptions || context.alterTableOptions) {
-      if (['handler', 'validator'].includes(node.defname)) {
-        const keyword = node.defname === 'handler' ? 'HANDLER' : 'VALIDATOR';
-        if (!node.arg) {
-          return `NO ${keyword}`;
-        }
-        const argValue = this.visit(node.arg, context);
-        return `${keyword} ${argValue}`;
-      }
-      // Handle OPTIONS clause - use space format, not equals format
-      if (node.arg) {
-        const defElemContext = context.spawn('DefElem');
-        const argValue = this.visit(node.arg, defElemContext);
-        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+  private optionArg(node: t.DefElem, context: DeparserContext): any {
+    return this.visit(node.arg, context.spawn('DefElem'));
+  }
 
-        if (context.parentNodeType === 'CreateFdwStmt' || context.parentNodeType === 'AlterFdwStmt') {
-          const finalValue = this.quoteDefElemArg(node.arg, argValue);
-
-          if (node.defaction === 'DEFELEM_ADD') {
-            return `ADD ${quotedDefname} ${finalValue}`;
-          } else if (node.defaction === 'DEFELEM_DROP') {
-            return `DROP ${quotedDefname}`;
-          } else if (node.defaction === 'DEFELEM_SET') {
-            return `SET ${quotedDefname} ${finalValue}`;
-          }
-
-          return `${quotedDefname} ${finalValue}`;
-        }
-
-        const quotedValue = this.quoteDefElemArg(node.arg, argValue);
-
-        if (node.defaction === 'DEFELEM_ADD') {
-          return `ADD ${quotedDefname} ${quotedValue}`;
-        } else if (node.defaction === 'DEFELEM_DROP') {
-          return `DROP ${quotedDefname}`;
-        } else if (node.defaction === 'DEFELEM_SET') {
-          return `SET ${quotedDefname} ${quotedValue}`;
-        }
-
-        return `${quotedDefname} ${quotedValue}`;
-      } else if (node.defaction === 'DEFELEM_DROP') {
-        // Handle DROP without argument
-        return `DROP ${QuoteUtils.quoteIdentifier(node.defname)}`;
-      }
+  // name = value
+  private defaultOption(node: t.DefElem, argValue: any): string {
+    const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+    const argType = this.getNodeType(node.arg);
+    if (argType === 'TypeName' || argType === 'Integer' || argType === 'Float' || argType === 'Boolean') {
+      return `${quotedDefname} = ${argValue}`;
     }
+    const quotedValue = typeof argValue === 'string'
+      ? QuoteUtils.escape(argValue)
+      : argValue;
+    return `${quotedDefname} = ${quotedValue}`;
+  }
 
-    // Handle sequence options that can have NO prefix when no argument (before checking node.arg)
-    if ((context.parentNodeType === 'CreateSeqStmt' || context.parentNodeType === 'AlterSeqStmt') &&
-        (node.defname === 'minvalue' || node.defname === 'maxvalue') && !node.arg) {
-      return node.defname === 'minvalue' ? 'NO MINVALUE' : 'NO MAXVALUE';
-    }
-
-    // Handle CREATE ROLE / ALTER ROLE password options BEFORE checking node.arg
-    if (context.parentNodeType === 'CreateRoleStmt' || context.parentNodeType === 'AlterRoleStmt') {
-      if (node.defname === 'password') {
-        // Handle PASSWORD NULL case when no arg is provided
-        if (!node.arg) {
-          return 'PASSWORD NULL';
-        }
-        const defElemContext = context.spawn('DefElem');
-        const argValue = this.visit(node.arg, defElemContext);
-        const quotedValue = this.quoteDefElemArg(node.arg, argValue);
-        return `PASSWORD ${quotedValue}`;
-      }
-    }
-
-    if (node.arg) {
-      const defElemContext = context.spawn('DefElem');
-      const argValue = this.visit(node.arg, defElemContext);
-
-      if (context.parentNodeType === 'AlterOperatorStmt') {
-        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
-        if (node.arg && this.getNodeType(node.arg) === 'TypeName') {
-          const typeNameData = this.getNodeData(node.arg);
-          if (typeNameData.names) {
-            const names = ListUtils.unwrapList(typeNameData.names);
-            if (names.length === 1 && names[0].String) {
-              return `${quotedDefname} = ${QuoteUtils.quoteIdentifier(names[0].String.sval)}`;
-            }
-          }
-        }
-
-        if (node.arg && this.getNodeType(node.arg) === 'List') {
-          const listData = this.getNodeData(node.arg);
-          const listItems = ListUtils.unwrapList(listData.items);
-          if (listItems.length === 1 && listItems[0].String) {
-            const val = ['commutator', 'negator'].includes(node.defname.toLowerCase())
-              ? this.deparseOperatorName(listItems, context)
-              : QuoteUtils.quoteIdentifier(listItems[0].String.sval);
-            return `${quotedDefname} = ${val}`;
-          }
-          if (listItems.length > 1 && listItems.every((item: any) => item.String)) {
-            return `${quotedDefname} = OPERATOR(${this.qualifiedOperatorName(listItems)})`;
-          }
-        }
-      }
-
-      if (context.parentNodeType === 'CreatedbStmt' || context.parentNodeType === 'DropdbStmt') {
-        const quotedValue = typeof argValue === 'string'
-          ? QuoteUtils.escape(argValue)
-          : argValue;
-        return `${QuoteUtils.quoteIdentifier(node.defname)} = ${quotedValue}`;
-      }
-
-      // CreateForeignServerStmt and AlterForeignServerStmt use space format like CreateFdwStmt
-      if (context.parentNodeType === 'CreateForeignServerStmt' || context.parentNodeType === 'AlterForeignServerStmt') {
-        const quotedValue = typeof argValue === 'string'
-          ? QuoteUtils.escape(argValue)
-          : argValue;
-        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
-        return `${quotedDefname} ${quotedValue}`;
-      }
-
-
-
-      if (context.parentNodeType === 'CreateRoleStmt' || context.parentNodeType === 'AlterRoleStmt') {
-        if (node.defname === 'rolemembers') {
-          // Handle List of RoleSpec nodes for GROUP statements
-          if (node.arg && this.getNodeType(node.arg) === 'List') {
-            const listData = this.getNodeData(node.arg);
-            const listItems = ListUtils.unwrapList(listData.items);
-            const roleNames = listItems.map(item => this.visit(item, context));
-
-            if (context.parentNodeType === 'CreateRoleStmt') {
-              return `ROLE ${roleNames.join(', ')}`;
-            } else {
-              // AlterRoleStmt - use ADD USER syntax
-              return `ADD USER ${roleNames.join(', ')}`;
-            }
-          }
-        }
-        if (node.defname === 'addroleto') {
-          // Handle List of RoleSpec nodes for IN ROLE statements
-          if (node.arg && this.getNodeType(node.arg) === 'List') {
-            const listData = this.getNodeData(node.arg);
-            const listItems = ListUtils.unwrapList(listData.items);
-            const roleNames = listItems.map(item => this.visit(item, context));
-            return `IN ROLE ${roleNames.join(', ')}`;
-          }
-        }
-
-        if (node.defname === 'validUntil') {
-          const quotedValue = this.quoteDefElemArg(node.arg, argValue);
-          return `VALID UNTIL ${quotedValue}`;
-        }
-
-        if (node.defname === 'adminmembers') {
-          return `ADMIN ${argValue}`;
-        }
-
-        if (node.defname === 'connectionlimit') {
-          return `CONNECTION LIMIT ${argValue}`;
-        }
-
-        if (node.defname === 'sysid') {
-          return `SYSID ${argValue}`;
-        }
-
-        if (String(argValue) === 'true') {
-          // Handle special cases where the positive form has a different name
-          if (node.defname === 'isreplication') {
-            return 'REPLICATION';
-          }
-          if (node.defname === 'canlogin') {
-            return 'LOGIN';
-          }
-          // deparser-quoting-allow -- Boolean role options are grammar keywords.
-          return node.defname.toUpperCase();
-        } else if (String(argValue) === 'false') {
-          // Handle special cases where the negative form has a different name
-          if (node.defname === 'canlogin') {
-            return 'NOLOGIN';
-          }
-          if (node.defname === 'isreplication') {
-            return 'NOREPLICATION';
-          }
-          // deparser-quoting-allow -- Boolean role options are grammar keywords.
-          return `NO${node.defname.toUpperCase()}`;
-        }
-      }
-
-      if (context.parentNodeType === 'CreateSeqStmt' || context.parentNodeType === 'AlterSeqStmt') {
-        if (node.defname === 'owned_by') {
-          // Handle List node for table.column reference
-          if (node.arg && this.getNodeType(node.arg) === 'List') {
-            const listData = this.getNodeData(node.arg);
-            const listItems = ListUtils.unwrapList(listData.items);
-            if (listItems.length === 1 && listItems[0].String?.sval === 'none') {
-              return 'OWNED BY NONE';
-            }
-            const parts = listItems.map(item => {
-              const itemData = this.getNodeData(item);
-              if (this.getNodeType(item) === 'String') {
-                // Check if this identifier needs quotes to preserve case
-                const value = itemData.sval;
-                return QuoteUtils.quoteIdentifier(value);
-              }
-              return this.visit(item, context);
-            });
-            return `OWNED BY ${parts.join('.')}`;
-          } else {
-            return `OWNED BY ${argValue}`;
-          }
-        }
-
-        // Handle boolean sequence options
-        if (node.defname === 'cycle') {
-          const boolValue = String(argValue).toLowerCase();
-          if (boolValue === 'true' || boolValue === '1') {
-            return 'CYCLE';
-          } else if (boolValue === 'false' || boolValue === '0') {
-            return 'NO CYCLE';
-          }
-        }
-
-        // Handle sequence options that can have NO prefix when no argument
-        if ((node.defname === 'minvalue' || node.defname === 'maxvalue') && !node.arg) {
-          return node.defname === 'minvalue' ? 'NO MINVALUE' : 'NO MAXVALUE';
-        }
-
-        // deparser-quoting-allow -- Sequence option names are grammar keywords.
-        return `${node.defname.toUpperCase()} ${argValue}`;
-      }
-
-      if (context.parentNodeType === 'ExplainStmt') {
-        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
-        const optName = quotedDefname === node.defname ? quotedDefname.toUpperCase() : quotedDefname;
-        if (argValue) {
-          if (this.getNodeType(node.arg) === 'String') {
-            const sval = this.getNodeData(node.arg).sval || '';
-            const quotedVal = QuoteUtils.quoteIdentifier(sval);
-            const formattedVal = quotedVal === sval ? sval.toUpperCase() : quotedVal;
-            return `${optName} ${formattedVal}`;
-          }
-          return `${optName} ${argValue.toUpperCase()}`;
-        } else {
-          return optName;
-        }
-      }
-
-      if (context.parentNodeType === 'DoStmt') {
-        if (node.defname === 'as') {
-          const defElemContext = context.spawn('DefElem');
-          const argValue = node.arg ? this.visit(node.arg, defElemContext) : '';
-
-          if (Array.isArray(argValue)) {
-            const bodyParts = argValue;
-            const body = bodyParts.join('');
-            const delimiter = this.getFunctionDelimiter(body);
-            return `${delimiter}${body}${delimiter}`;
-          } else {
-            const delimiter = this.getFunctionDelimiter(argValue);
-            return `${delimiter}${argValue}${delimiter}`;
-          }
-        }
-        return '';
-      }
-
-      if (context.parentNodeType === 'CreateFunctionStmt' || context.parentNodeType === 'AlterFunctionStmt') {
-        if (node.defname === 'as') {
-          // Handle List type (multiple function body strings)
-          if (node.arg && (node.arg as any).List) {
-            const listNode = (node.arg as any).List;
-            const listItems = listNode.items || [];
-            const bodyParts = listItems.map((item: any) => {
-              if (item.String) {
-                return item.String.sval;
-              }
-              return this.visit(item, context);
-            });
-
-            if (bodyParts.length === 1) {
-              const body = bodyParts[0];
-              const delimiter = this.getFunctionDelimiter(body);
-              return `AS ${delimiter}${body}${delimiter}`;
-            } else {
-              return `AS ${bodyParts.map((part: string) => {
-                const delimiter = this.getFunctionDelimiter(part);
-                return `${delimiter}${part}${delimiter}`;
-              }).join(', ')}`;
-            }
-          }
-          // Handle Array type (legacy support)
-          else if (Array.isArray(argValue)) {
-            const bodyParts = argValue;
-            if (bodyParts.length === 1) {
-              const body = bodyParts[0];
-              const delimiter = this.getFunctionDelimiter(body);
-              return `AS ${delimiter}${body}${delimiter}`;
-            } else {
-              return `AS ${bodyParts.map(part => {
-                const delimiter = this.getFunctionDelimiter(part);
-                return `${delimiter}${part}${delimiter}`;
-              }).join(', ')}`;
-            }
-          }
-          // Handle String type (single function body)
-          else {
-            const delimiter = this.getFunctionDelimiter(argValue);
-            return `AS ${delimiter}${argValue}${delimiter}`;
-          }
-        }
-        if (node.defname === 'language') {
-          return `LANGUAGE ${QuoteUtils.quoteIdentifier(argValue)}`;
-        }
-        if (node.defname === 'parallel') {
-          return `PARALLEL ${QuoteUtils.quoteIdentifier(argValue)}`;
-        }
-        if (node.defname === 'support' && 'List' in node.arg) {
-          const parts = ListUtils.unwrapList(node.arg.List.items).map(item => item.String.sval);
-          return `SUPPORT ${QuoteUtils.quoteDottedName(parts)}`;
-        }
-        if (node.defname === 'volatility') {
-          return keywordValue(this.stringValue(node.arg), ['IMMUTABLE', 'STABLE', 'VOLATILE'], 'function volatility');
-        }
-        if (node.defname === 'strict') {
-          return argValue === 'true' ? 'STRICT' : 'CALLED ON NULL INPUT';
-        }
-        if (node.defname === 'security') {
-          return argValue === 'true' ? 'SECURITY DEFINER' : 'SECURITY INVOKER';
-        }
-        if (node.defname === 'leakproof') {
-          return argValue === 'true' ? 'LEAKPROOF' : 'NOT LEAKPROOF';
-        }
-        if (node.defname === 'cost') {
-          return `COST ${argValue}`;
-        }
-        if (node.defname === 'rows') {
-          return `ROWS ${argValue}`;
-        }
-        if (node.defname === 'window') {
-          return argValue === 'true' ? 'WINDOW' : '';
-        }
-        if (node.defname === 'set') {
-          return this.visit(node.arg, context);
-        }
-        // deparser-quoting-allow -- Function alteration attributes are grammar keywords.
-        return `${node.defname.toUpperCase()} ${argValue}`;
-      }
-
-      if (context.parentNodeType === 'CreateExtensionStmt' || context.parentNodeType === 'AlterExtensionStmt') {
-        // AlterExtensionStmt specific cases
-        if (context.parentNodeType === 'AlterExtensionStmt') {
-          if (node.defname === 'new_version') {
-            // argValue is unquoted due to DefElem context, so we need to quote it
-            const quotedValue = this.quoteDefElemArg(node.arg, argValue);
-            return `TO ${quotedValue}`;
-          }
-          if (node.defname === 'schema') {
-            return `SET SCHEMA ${QuoteUtils.quoteIdentifier(argValue)}`;
-          }
-        }
-
-        // CreateExtensionStmt cases (schema, version, etc.)
-        if (node.defname === 'cascade') {
-          return argValue === 'true' ? 'CASCADE' : '';
-        }
-        if (node.defname === 'new_version') {
-          return `VERSION ${this.quoteDefElemArg(node.arg, argValue)}`;
-        }
-        if (node.defname === 'schema') {
-          return `SCHEMA ${QuoteUtils.quoteIdentifier(argValue)}`;
-        }
-      }
-
-      // Handle IndexStmt WITH clause options - no quotes, compact formatting
-      if (context.parentNodeType === 'IndexStmt') {
-        return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${this.formatOptionValue(node.arg, argValue)}`;
-      }
-
-      // Handle IndexElem opclassopts - preserve string values as strings
-      if (context.parentNodeType === 'IndexElem') {
-        if (node.arg && this.getNodeType(node.arg) === 'String') {
-          const stringData = this.getNodeData(node.arg);
-          return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${QuoteUtils.escape(stringData.sval)}`;
-        }
-        return `${QuoteUtils.quoteIdentifierAfterDot(node.defname)}=${this.formatOptionValue(node.arg, argValue)}`;
-      }
-
-      // Handle CreateStmt table options - no quotes, compact formatting
-      if (context.parentNodeType === 'CreateStmt') {
-        const relOptName = node.defnamespace
-          ? `${QuoteUtils.quoteIdentifier(node.defnamespace)}.${QuoteUtils.quoteIdentifier(node.defname)}`
-          : QuoteUtils.quoteIdentifier(node.defname);
-        // For numeric values, use the raw value without quotes
-        if (node.arg && this.getNodeType(node.arg) === 'Integer') {
-          const integerData = this.getNodeData(node.arg);
-          return `${relOptName}=${formatInteger(integerData.ival)}`;
-        }
-        return `${relOptName}=${this.formatOptionValue(node.arg, argValue)}`;
-      }
-
-      // Handle CreateEventTrigStmt WHEN clause - use IN syntax for List arguments
-      if (context.parentNodeType === 'CreateEventTrigStmt') {
-        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
-        if (node.arg && this.getNodeType(node.arg) === 'List') {
-          const listData = this.getNodeData(node.arg);
-          const listItems = ListUtils.unwrapList(listData.items);
-          const values = listItems.map(item => {
-            if (this.getNodeType(item) === 'String') {
-              const stringData = this.getNodeData(item);
-              return QuoteUtils.escape(stringData.sval || '');
-            }
-            return this.visit(item, context);
-          });
-          return `${quotedDefname} IN (${values.join(', ')})`;
-        }
-        return `${quotedDefname} = ${argValue}`;
-      }
-
-      // Handle AT_SetRelOptions context - don't quote values that should be type names
-      if (context.parentNodeType === 'AlterTableCmd' || context.parentNodeType === 'AlterTableStmt') {
-        const optionName = node.defnamespace
-          ? `${QuoteUtils.quoteIdentifier(node.defnamespace)}.${QuoteUtils.quoteIdentifier(node.defname)}`
-          : QuoteUtils.quoteIdentifier(node.defname);
-        if (node.arg && this.getNodeType(node.arg) === 'TypeName') {
-          return `${optionName} = ${argValue}`;
-        }
-        return `${optionName} = ${this.formatOptionValue(node.arg, argValue)}`;
-      }
-
-      // Handle ViewStmt WITH options - don't quote numeric values
-      if (context.parentNodeType === 'ViewStmt') {
-        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
-        if (typeof argValue === 'string' && /^\d+$/.test(argValue)) {
-          return `${quotedDefname}=${argValue}`;
-        }
-        const quotedValue = typeof argValue === 'string'
-          ? QuoteUtils.escape(argValue)
-          : argValue;
-        return `${quotedDefname} = ${quotedValue}`;
-      }
-
-      // Handle CopyStmt WITH clause options
-      if (context.parentNodeType === 'CopyStmt') {
-        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
-        const optName = quotedDefname === node.defname ? quotedDefname.toUpperCase() : quotedDefname;
-        if (!node.arg) {
-          return optName;
-        }
-        const copyArgType = this.getNodeType(node.arg);
-        if (copyArgType === 'Boolean' && this.getNodeData(node.arg).boolval !== false) {
-          return optName;
-        }
-        if (copyArgType === 'List') {
-          const items = ListUtils.unwrapList(this.getNodeData(node.arg).items)
-            .map(item => this.visit(item, context));
-          return `${optName} (${items.join(', ')})`;
-        }
-        if (copyArgType === 'String') {
-          const sval: string = this.getNodeData(node.arg).sval;
-          if (node.defname === 'format') {
-            // COPY accepts nonreserved words (including binary) or string literals.
-            const value = sval && QuoteUtils.quoteIdentifierTypeName(sval) === sval
-              ? sval
-              : QuoteUtils.formatEString(sval);
-            return `${optName} ${value}`;
-          }
-          return `${optName} ${QuoteUtils.escape(sval)}`;
-        }
-        return `${optName} ${argValue}`;
-      }
-
-      // Handle CREATE OPERATOR and CREATE TYPE context
-      if (context.parentNodeType === 'DefineStmt') {
-        const preservedName = this.preserveOperatorDefElemCase(node.defname);
-
-        if (['commutator', 'negator'].includes(node.defname.toLowerCase())) {
-          const value = 'String' in node.arg ? QuoteUtils.formatEString(argValue) : argValue;
-          return `${preservedName} = ${value}`;
-        }
-
-        // Handle boolean flags (no arguments) - preserve quoted case
-        if (['hashes', 'merges'].includes(node.defname.toLowerCase())) {
-          if (node.defname !== node.defname.toLowerCase() && node.defname !== node.defname.toUpperCase()) {
-            return QuoteUtils.quoteIdentifier(node.defname);
-          }
-          return preservedName.toUpperCase();
-        }
-
-        // Handle CREATE AGGREGATE quoted identifiers - preserve quotes when needed
-        const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
-        if (quotedDefname !== node.defname) {
-          if (node.arg) {
-            if (this.getNodeType(node.arg) === 'String') {
-              const stringData = this.getNodeData(node.arg);
-              // Handle boolean string values without quotes
-              if (stringData.sval === 'true' || stringData.sval === 'false') {
-                return `${quotedDefname} = ${stringData.sval}`;
-              }
-              // Regular string literals get single quotes
-              return `${quotedDefname} = ${QuoteUtils.escape(stringData.sval)}`;
-            }
-            return `${quotedDefname} = ${argValue}`;
-          }
-          return quotedDefname;
-        }
-
-        // Handle other operator parameters with preserved case
-        if (preservedName !== node.defname) {
-          if (node.arg) {
-            return `${preservedName} = ${argValue}`;
-          }
-          return preservedName;
-        }
-
-        // CREATE TYPE context - preserve string literals with single quotes, handle boolean strings
-        if (node.arg && this.getNodeType(node.arg) === 'String') {
-          const stringData = this.getNodeData(node.arg);
-          // Handle boolean string values without quotes
-          if (stringData.sval === 'true' || stringData.sval === 'false') {
-            return `${quotedDefname} = ${stringData.sval}`;
-          }
-          // Regular string literals get single quotes
-          return `${quotedDefname} = ${QuoteUtils.escape(stringData.sval)}`;
-        }
-        if (node.arg && this.getNodeType(node.arg) === 'Boolean') {
-          const boolData = this.getNodeData(node.arg);
-          return `${quotedDefname} = ${boolData.boolval ? 'true' : 'false'}`;
-        }
-        if (node.arg && this.getNodeType(node.arg) === 'Integer') {
-          const intData = this.getNodeData(node.arg);
-          return `${quotedDefname} = ${intData.ival}`;
-        }
-        if (node.arg && this.getNodeType(node.arg) === 'TypeName') {
-          const typeNameData = this.getNodeData(node.arg);
-          if (typeNameData.names) {
-            const names = ListUtils.unwrapList(typeNameData.names);
-            if (names.length === 1 && names[0].String) {
-              return `${quotedDefname} = ${QuoteUtils.quoteIdentifier(names[0].String.sval)}`;
-            }
-          }
-          return `${quotedDefname} = ${argValue}`;
-        }
-      }
-
-      const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
-      const argType = this.getNodeType(node.arg);
-      if (argType === 'TypeName' || argType === 'Integer' || argType === 'Float' || argType === 'Boolean') {
-        return `${quotedDefname} = ${argValue}`;
-      }
-      const quotedValue = typeof argValue === 'string'
-        ? QuoteUtils.escape(argValue)
-        : argValue;
-      return `${quotedDefname} = ${quotedValue}`;
-    }
-
-    // Handle CREATE TYPE boolean flags - preserve quoted case for attributes like "Passedbyvalue"
-    if (context.parentNodeType === 'DefineStmt' && !node.arg) {
-      // Check if the original defname appears to be quoted (mixed case that's not all upper/lower)
-      if (node.defname !== node.defname.toLowerCase() && node.defname !== node.defname.toUpperCase()) {
-        return QuoteUtils.quoteIdentifier(node.defname);
-      }
-    }
-
+  // An option with no value
+  private bareOption(node: t.DefElem): string {
     if (node.defnamespace) {
       return `${QuoteUtils.quoteIdentifier(node.defnamespace)}.${QuoteUtils.quoteIdentifier(node.defname)}`;
     }
@@ -6310,6 +6061,37 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  private extensionOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    // AlterExtensionStmt specific cases
+    if (context.parentNodeType === 'AlterExtensionStmt') {
+      if (node.defname === 'new_version') {
+        // argValue is unquoted due to DefElem context, so we need to quote it
+        const quotedValue = this.quoteDefElemArg(node.arg, argValue);
+        return `TO ${quotedValue}`;
+      }
+      if (node.defname === 'schema') {
+        return `SET SCHEMA ${QuoteUtils.quoteIdentifier(argValue)}`;
+      }
+    }
+
+    // CreateExtensionStmt cases (schema, version, etc.)
+    if (node.defname === 'cascade') {
+      return argValue === 'true' ? 'CASCADE' : '';
+    }
+    if (node.defname === 'new_version') {
+      return `VERSION ${this.quoteDefElemArg(node.arg, argValue)}`;
+    }
+    if (node.defname === 'schema') {
+      return `SCHEMA ${QuoteUtils.quoteIdentifier(argValue)}`;
+    }
+
+    return this.defaultOption(node, argValue);
+  }
+
   CreateExtensionStmt(node: t.CreateExtensionStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE', 'EXTENSION'];
 
@@ -6377,6 +6159,33 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     return output.join(' ');
+  }
+
+  // Options written as "name value": FDW, foreign server, user mapping, foreign table and column OPTIONS (...)
+  private genericOption(node: t.DefElem, context: DeparserContext): string {
+    if (['handler', 'validator'].includes(node.defname)) {
+      const keyword = node.defname === 'handler' ? 'HANDLER' : 'VALIDATOR';
+      if (!node.arg) {
+        return `NO ${keyword}`;
+      }
+      return `${keyword} ${this.visit(node.arg, context)}`;
+    }
+    if (node.arg) {
+      const value = this.quoteDefElemArg(node.arg, this.optionArg(node, context));
+      const name = QuoteUtils.quoteIdentifier(node.defname);
+      if (node.defaction === 'DEFELEM_ADD') {
+        return `ADD ${name} ${value}`;
+      } else if (node.defaction === 'DEFELEM_DROP') {
+        return `DROP ${name}`;
+      } else if (node.defaction === 'DEFELEM_SET') {
+        return `SET ${name} ${value}`;
+      }
+      return `${name} ${value}`;
+    }
+    if (node.defaction === 'DEFELEM_DROP') {
+      return `DROP ${QuoteUtils.quoteIdentifier(node.defname)}`;
+    }
+    return this.bareOption(node);
   }
 
   CreateFdwStmt(node: t.CreateFdwStmt, context: DeparserContext): string {
@@ -7261,6 +7070,25 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  private doOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    if (node.defname === 'as') {
+      if (Array.isArray(argValue)) {
+        const bodyParts = argValue;
+        const body = bodyParts.join('');
+        const delimiter = this.getFunctionDelimiter(body);
+        return `${delimiter}${body}${delimiter}`;
+      } else {
+        const delimiter = this.getFunctionDelimiter(argValue);
+        return `${delimiter}${argValue}${delimiter}`;
+      }
+    }
+    return '';
+  }
+
   DoStmt(node: t.DoStmt, context: DeparserContext): string {
     const output: string[] = ['DO'];
 
@@ -7652,6 +7480,39 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return result;
   }
 
+  private alterOperatorOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+    if (node.arg && this.getNodeType(node.arg) === 'TypeName') {
+      const typeNameData = this.getNodeData(node.arg);
+      if (typeNameData.names) {
+        const names = ListUtils.unwrapList(typeNameData.names);
+        if (names.length === 1 && names[0].String) {
+          return `${quotedDefname} = ${QuoteUtils.quoteIdentifier(names[0].String.sval)}`;
+        }
+      }
+    }
+
+    if (node.arg && this.getNodeType(node.arg) === 'List') {
+      const listData = this.getNodeData(node.arg);
+      const listItems = ListUtils.unwrapList(listData.items);
+      if (listItems.length === 1 && listItems[0].String) {
+        const val = ['commutator', 'negator'].includes(node.defname.toLowerCase())
+          ? this.deparseOperatorName(listItems, context)
+          : QuoteUtils.quoteIdentifier(listItems[0].String.sval);
+        return `${quotedDefname} = ${val}`;
+      }
+      if (listItems.length > 1 && listItems.every((item: any) => item.String)) {
+        return `${quotedDefname} = OPERATOR(${this.qualifiedOperatorName(listItems)})`;
+      }
+    }
+
+    return this.defaultOption(node, argValue);
+  }
+
   AlterOperatorStmt(node: t.AlterOperatorStmt, context: DeparserContext): string {
     const output: string[] = ['ALTER', 'OPERATOR'];
 
@@ -7886,6 +7747,26 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  private explainOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+    const optName = quotedDefname === node.defname ? quotedDefname.toUpperCase() : quotedDefname;
+    if (argValue) {
+      if (this.getNodeType(node.arg) === 'String') {
+        const sval = this.getNodeData(node.arg).sval || '';
+        const quotedVal = QuoteUtils.quoteIdentifier(sval);
+        const formattedVal = quotedVal === sval ? sval.toUpperCase() : quotedVal;
+        return `${optName} ${formattedVal}`;
+      }
+      return `${optName} ${argValue.toUpperCase()}`;
+    } else {
+      return optName;
+    }
+  }
+
   ExplainStmt(node: t.ExplainStmt, context: DeparserContext): string {
     const output: string[] = ['EXPLAIN'];
 
@@ -7977,6 +7858,17 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     return output.join(' ');
+  }
+
+  private databaseOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    const quotedValue = typeof argValue === 'string'
+      ? QuoteUtils.escape(argValue)
+      : argValue;
+    return `${QuoteUtils.quoteIdentifier(node.defname)} = ${quotedValue}`;
   }
 
   CreatedbStmt(node: t.CreatedbStmt, context: DeparserContext): string {
@@ -8786,6 +8678,28 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     return output.join(' ');
   }
 
+  private eventTriggerOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    // WHEN clause - use IN syntax for List arguments
+    const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+    if (node.arg && this.getNodeType(node.arg) === 'List') {
+      const listData = this.getNodeData(node.arg);
+      const listItems = ListUtils.unwrapList(listData.items);
+      const values = listItems.map(item => {
+        if (this.getNodeType(item) === 'String') {
+          const stringData = this.getNodeData(item);
+          return QuoteUtils.escape(stringData.sval || '');
+        }
+        return this.visit(item, context);
+      });
+      return `${quotedDefname} IN (${values.join(', ')})`;
+    }
+    return `${quotedDefname} = ${argValue}`;
+  }
+
   CreateEventTrigStmt(node: t.CreateEventTrigStmt, context: DeparserContext): string {
     const output: string[] = ['CREATE EVENT TRIGGER'];
 
@@ -9081,6 +8995,51 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
     }
 
     return output.join(' ');
+  }
+
+  private sequenceOption(node: t.DefElem, context: DeparserContext): string {
+    if (!node.arg) {
+      if (node.defname === 'minvalue' || node.defname === 'maxvalue') {
+        return node.defname === 'minvalue' ? 'NO MINVALUE' : 'NO MAXVALUE';
+      }
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    if (node.defname === 'owned_by') {
+      // Handle List node for table.column reference
+      if (node.arg && this.getNodeType(node.arg) === 'List') {
+        const listData = this.getNodeData(node.arg);
+        const listItems = ListUtils.unwrapList(listData.items);
+        if (listItems.length === 1 && listItems[0].String?.sval === 'none') {
+          return 'OWNED BY NONE';
+        }
+        const parts = listItems.map(item => {
+          const itemData = this.getNodeData(item);
+          if (this.getNodeType(item) === 'String') {
+            // Check if this identifier needs quotes to preserve case
+            const value = itemData.sval;
+            return QuoteUtils.quoteIdentifier(value);
+          }
+          return this.visit(item, context);
+        });
+        return `OWNED BY ${parts.join('.')}`;
+      } else {
+        return `OWNED BY ${argValue}`;
+      }
+    }
+
+    // Handle boolean sequence options
+    if (node.defname === 'cycle') {
+      const boolValue = String(argValue).toLowerCase();
+      if (boolValue === 'true' || boolValue === '1') {
+        return 'CYCLE';
+      } else if (boolValue === 'false' || boolValue === '0') {
+        return 'NO CYCLE';
+      }
+    }
+
+    // deparser-quoting-allow -- Sequence option names are grammar keywords.
+    return `${node.defname.toUpperCase()} ${argValue}`;
   }
 
   CreateSeqStmt(node: t.CreateSeqStmt, context: DeparserContext): string {
@@ -9452,6 +9411,109 @@ export class Deparser implements DeparserVisitor, NodeVisitors {
 
     return output.join(' ');
   }
+  private defineStmtOption(node: t.DefElem, context: DeparserContext): string {
+    // CREATE OPERATOR commutator/negator - must be first to prevent quoting
+    if (['commutator', 'negator'].includes(node.defname.toLowerCase())) {
+      if (node.arg && this.getNodeType(node.arg) === 'List') {
+        const listData = this.getNodeData(node.arg);
+        const listItems = ListUtils.unwrapList(listData.items);
+        const preservedName = this.preserveOperatorDefElemCase(node.defname);
+        if (listItems.length > 0 && listItems.every((item: any) => item.String)) {
+          return `${preservedName} = ${this.deparseOperatorName(listItems, context)}`;
+        }
+      }
+    }
+
+    // CREATE OPERATOR boolean flags - preserve case
+    if (['hashes', 'merges'].includes(node.defname.toLowerCase()) && !node.arg) {
+      if (node.defname !== node.defname.toLowerCase() && node.defname !== node.defname.toUpperCase()) {
+        return QuoteUtils.quoteIdentifier(node.defname);
+      }
+      // deparser-quoting-allow -- Only the HASHES and MERGES grammar flags reach this branch.
+      return node.defname.charAt(0).toUpperCase() + node.defname.slice(1).toLowerCase();
+    }
+
+    if (!node.arg) {
+      // CREATE TYPE boolean flags - preserve quoted case for attributes like "Passedbyvalue"
+      if (node.defname !== node.defname.toLowerCase() && node.defname !== node.defname.toUpperCase()) {
+        return QuoteUtils.quoteIdentifier(node.defname);
+      }
+      return this.bareOption(node);
+    }
+    const argValue = this.optionArg(node, context);
+    const preservedName = this.preserveOperatorDefElemCase(node.defname);
+
+    if (['commutator', 'negator'].includes(node.defname.toLowerCase())) {
+      const value = 'String' in node.arg ? QuoteUtils.formatEString(argValue) : argValue;
+      return `${preservedName} = ${value}`;
+    }
+
+    // Handle boolean flags (no arguments) - preserve quoted case
+    if (['hashes', 'merges'].includes(node.defname.toLowerCase())) {
+      if (node.defname !== node.defname.toLowerCase() && node.defname !== node.defname.toUpperCase()) {
+        return QuoteUtils.quoteIdentifier(node.defname);
+      }
+      return preservedName.toUpperCase();
+    }
+
+    // Handle CREATE AGGREGATE quoted identifiers - preserve quotes when needed
+    const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
+    if (quotedDefname !== node.defname) {
+      if (node.arg) {
+        if (this.getNodeType(node.arg) === 'String') {
+          const stringData = this.getNodeData(node.arg);
+          // Handle boolean string values without quotes
+          if (stringData.sval === 'true' || stringData.sval === 'false') {
+            return `${quotedDefname} = ${stringData.sval}`;
+          }
+          // Regular string literals get single quotes
+          return `${quotedDefname} = ${QuoteUtils.escape(stringData.sval)}`;
+        }
+        return `${quotedDefname} = ${argValue}`;
+      }
+      return quotedDefname;
+    }
+
+    // Handle other operator parameters with preserved case
+    if (preservedName !== node.defname) {
+      if (node.arg) {
+        return `${preservedName} = ${argValue}`;
+      }
+      return preservedName;
+    }
+
+    // CREATE TYPE context - preserve string literals with single quotes, handle boolean strings
+    if (node.arg && this.getNodeType(node.arg) === 'String') {
+      const stringData = this.getNodeData(node.arg);
+      // Handle boolean string values without quotes
+      if (stringData.sval === 'true' || stringData.sval === 'false') {
+        return `${quotedDefname} = ${stringData.sval}`;
+      }
+      // Regular string literals get single quotes
+      return `${quotedDefname} = ${QuoteUtils.escape(stringData.sval)}`;
+    }
+    if (node.arg && this.getNodeType(node.arg) === 'Boolean') {
+      const boolData = this.getNodeData(node.arg);
+      return `${quotedDefname} = ${boolData.boolval ? 'true' : 'false'}`;
+    }
+    if (node.arg && this.getNodeType(node.arg) === 'Integer') {
+      const intData = this.getNodeData(node.arg);
+      return `${quotedDefname} = ${intData.ival}`;
+    }
+    if (node.arg && this.getNodeType(node.arg) === 'TypeName') {
+      const typeNameData = this.getNodeData(node.arg);
+      if (typeNameData.names) {
+        const names = ListUtils.unwrapList(typeNameData.names);
+        if (names.length === 1 && names[0].String) {
+          return `${quotedDefname} = ${QuoteUtils.quoteIdentifier(names[0].String.sval)}`;
+        }
+      }
+      return `${quotedDefname} = ${argValue}`;
+    }
+
+    return this.defaultOption(node, argValue);
+  }
+
   DefineStmt(node: t.DefineStmt, context: DeparserContext): string {
     const output: string[] = [];
 
