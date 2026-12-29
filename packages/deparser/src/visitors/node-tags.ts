@@ -84,7 +84,10 @@ export type NodeVisitors = {
 };
 
 // Fails to compile when @pgsql/types has a node type that is in neither list
-type UnlistedNodeTag = Exclude<NodeTag, VisitedNodeTag | typeof unvisitedNodeTags[number]>;
+// (skipped when NodeTag is any string, as in the PG 13-17 builds, which have no @pgsql/types)
+type UnlistedNodeTag = string extends NodeTag
+  ? never
+  : Exclude<NodeTag, VisitedNodeTag | typeof unvisitedNodeTags[number]>;
 const allNodeTagsListed: [UnlistedNodeTag] extends [never] ? true : UnlistedNodeTag = true;
 void allNodeTagsListed;
 
