@@ -220,15 +220,10 @@ export abstract class ObjectVisitors extends TableVisitors {
     }
 
     if (node.constraints) {
-      const constraints = ListUtils.unwrapList(node.constraints)
-        .map(constraint => this.visit(constraint, context))
-        .join(' ');
-      if (constraints) {
-        output.push(constraints);
-      }
+      output.push(...ListUtils.unwrapList(node.constraints).map(constraint => this.visit(constraint, context)));
     }
 
-    return output.join(' ');
+    return context.words(output);
   }
 
   CreateRoleStmt(node: t.CreateRoleStmt, context: DeparserContext): string {
@@ -529,7 +524,7 @@ export abstract class ObjectVisitors extends TableVisitors {
       }
     }
 
-    return output.join(' ');
+    return context.words(output);
   }
 
   CreateUserMappingStmt(node: t.CreateUserMappingStmt, context: DeparserContext): string {

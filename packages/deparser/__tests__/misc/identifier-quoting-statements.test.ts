@@ -3,7 +3,7 @@ import { loadModule, parseSync } from 'libpg-query';
 import { deparseSync } from '../../src';
 import { expectParseDeparse } from '../../test-utils';
 
-describe('identifier quoting and statement injection prevention', () => {
+describe('identifier quoting keeps one statement', () => {
   beforeAll(async () => {
     await loadModule();
   });
@@ -24,7 +24,7 @@ describe('identifier quoting and statement injection prevention', () => {
     });
   });
 
-  describe('reported PoC payloads cannot inject extra statements', () => {
+  describe('names holding statement text stay one statement', () => {
     it.each([
       'LISTEN "a; DROP TABLE t"',
       'UNLISTEN "a; DROP TABLE t"',
@@ -106,7 +106,7 @@ describe('identifier quoting and statement injection prevention', () => {
       'WITH "has ""quotes""" AS (SELECT 1) SELECT * FROM "has ""quotes"""',
     ];
 
-    it.each(cases)('round-trips %s without statement injection', async (sql) => {
+    it.each(cases)('round-trips %s as one statement', async (sql) => {
       const ast = parseSync(sql);
       expect(ast.stmts).toHaveLength(1);
       for (const pretty of [false, true]) {

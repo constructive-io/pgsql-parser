@@ -50,10 +50,10 @@ CREATE TYPE my_schema.user_status_type AS ENUM ('active', 'inactive', 'suspended
 
 CREATE TYPE other_schema.severity_level AS ENUM ('low', 'medium', 'high', 'critical');
 
-CREATE DOMAIN my_schema.positive_int AS int 
+CREATE DOMAIN my_schema.positive_int AS int
   CHECK (value > 0);
 
-CREATE DOMAIN other_schema.email_address AS text 
+CREATE DOMAIN other_schema.email_address AS text
   CHECK (value ~* E'^[^@]+@[^@]+\\.[^@]+$');
 
 CREATE TYPE my_schema.address_type AS (street text, city text, zip text);

@@ -34,7 +34,7 @@ ALTER TABLE app.orders
   ADD PRIMARY KEY (id);
 
 ALTER TABLE app.orders
-  ADD 
+  ADD
     FOREIGN KEY (user_id)
     REFERENCES app.users (id);"
 `;

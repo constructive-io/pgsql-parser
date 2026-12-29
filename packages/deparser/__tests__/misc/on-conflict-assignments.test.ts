@@ -45,7 +45,11 @@ describe('ON CONFLICT DO UPDATE assignments', () => {
   it('puts each assignment on its own line when pretty', () => {
     const sql = `${insert} a = 1, (b, c) = ROW(2, 3)`;
 
-    expect(deparseSync(parseSync(sql), { pretty: true })).toMatch(/DO UPDATE SET\n  a = 1,\n  \(b, c\) = ROW\(2, 3\)$/);
+    expect(deparseSync(parseSync(sql), { pretty: true }).split('\n').slice(-3)).toEqual([
+      '  (1, 2, 3, 4) ON CONFLICT (a) DO UPDATE SET',
+      '  a = 1,',
+      '  (b, c) = ROW(2, 3)',
+    ]);
   });
 
   it.each([

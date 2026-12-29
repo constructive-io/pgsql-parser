@@ -2,7 +2,7 @@ import { QuoteUtils } from '@pgsql/quotes';
 import { Node } from '@pgsql/types';
 import * as t from '@pgsql/types';
 
-import { keywordFor, keywordValue, persistenceKeyword, validateOptionName } from '../utils/keywords';
+import { keywordFor, keywordValue, persistenceKeyword, sortDirectionKeyword, sortNullsKeyword, validateOptionName } from '../utils/keywords';
 import { ListUtils } from '../utils/list-utils';
 import { nameOf } from '../utils/node-utils';
 import { DeparserContext } from './base';
@@ -82,9 +82,7 @@ export abstract class TableVisitors extends QueryVisitors {
       // Handle additional constraints for typed tables
       if (node.tableElts) {
         const elements = ListUtils.unwrapList(node.tableElts);
-        const elementStrs = elements.map(el => {
-          return this.deparse(el, context);
-        });
+        const elementStrs = elements.map(el => this.deparse(el, context).trim());
         output.push(context.parens(elementStrs.join(', ')));
       }
     } else if (node.tableElts && !node.partbound) {
@@ -105,9 +103,7 @@ export abstract class TableVisitors extends QueryVisitors {
       output.push(inheritStrs[0]);
 
       if (node.tableElts) {
-        const elementStrs = ListUtils.unwrapList(node.tableElts).map(el => {
-          return this.deparse(el, context.spawn('CreateStmt'));
-        });
+        const elementStrs = ListUtils.unwrapList(node.tableElts).map(el => this.deparse(el, context.spawn('CreateStmt')).trim());
         output.push(context.parens(elementStrs.join(', ')));
       }
 
@@ -691,29 +687,10 @@ export abstract class TableVisitors extends QueryVisitors {
       output.push(opclassStr);
     }
 
-    if (node.ordering) {
-      switch (node.ordering) {
-      case 'SORTBY_ASC':
-        output.push('ASC');
-        break;
-      case 'SORTBY_DESC':
-        output.push('DESC');
-        break;
-      }
-    }
+    output.push(sortDirectionKeyword(node.ordering));
+    output.push(sortNullsKeyword(node.nulls_ordering));
 
-    if (node.nulls_ordering) {
-      switch (node.nulls_ordering) {
-      case 'SORTBY_NULLS_FIRST':
-        output.push('NULLS FIRST');
-        break;
-      case 'SORTBY_NULLS_LAST':
-        output.push('NULLS LAST');
-        break;
-      }
-    }
-
-    return output.join(' ');
+    return output.filter(Boolean).join(' ');
   }
 
   PartitionElem(node: t.PartitionElem, context: DeparserContext): string {
@@ -1378,7 +1355,7 @@ export abstract class TableVisitors extends QueryVisitors {
       }
     }
 
-    return output.join(' ');
+    return context.words(output);
   }
 
   ReplicaIdentityStmt(node: t.ReplicaIdentityStmt, context: DeparserContext): string {
@@ -2031,7 +2008,7 @@ export abstract class TableVisitors extends QueryVisitors {
     }
 
     if (node.base && node.base.tableElts) {
-      const elementStrs = ListUtils.unwrapList(node.base.tableElts).map(el => this.visit(el, context));
+      const elementStrs = ListUtils.unwrapList(node.base.tableElts).map(el => this.visit(el, context).trim());
       output.push(`(${elementStrs.join(', ')})`);
     } else if (!node.base?.partbound) {
       // Only add empty parentheses if this is not a partition table
