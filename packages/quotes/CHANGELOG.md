@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.2.9](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Fquotes%4018.2.8...%40pgsql%2Fquotes%4018.2.9) (2026-12-29)
+
+### Bug Fixes
+
+- **deparser:** throw on unknown enum-like AST values and non-operator names in operator class items ([#423](https://github.com/constructive-io/pgsql-parser/issues/423)) ([e624335](https://github.com/constructive-io/pgsql-parser/commit/e624335b939198b20397f834bab0ad0e518c2b52))
+
 ## [18.2.8](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Fquotes%4018.2.7...%40pgsql%2Fquotes%4018.2.8) (2026-12-28)
 
 ### Bug Fixes

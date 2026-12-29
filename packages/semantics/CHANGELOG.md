@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.2.20](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Fsemantics%4018.2.19...%40pgsql%2Fsemantics%4018.2.20) (2026-12-29)
+
+**Note:** Version bump only for package @pgsql/semantics
+
 ## [18.2.19](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Fsemantics%4018.2.18...%40pgsql%2Fsemantics%4018.2.19) (2026-12-28)
 
 **Note:** Version bump only for package @pgsql/semantics

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.5.13](https://github.com/constructive-io/pgsql-parser/compare/pgsql-deparser%4018.5.12...pgsql-deparser%4018.5.13) (2026-12-29)
+
+### Bug Fixes
+
+- **deparser:** throw instead of dropping parts that fail to deparse ([#420](https://github.com/constructive-io/pgsql-parser/issues/420)) ([89cb15a](https://github.com/constructive-io/pgsql-parser/commit/89cb15ae08114f9ca892553e74bbbda934dd09ef))
+- **deparser:** throw on unknown enum-like AST values and non-operator names in operator class items ([#423](https://github.com/constructive-io/pgsql-parser/issues/423)) ([e624335](https://github.com/constructive-io/pgsql-parser/commit/e624335b939198b20397f834bab0ad0e518c2b52))
+- **deparser:** validate AST keyword, option, and operator values ([#419](https://github.com/constructive-io/pgsql-parser/issues/419)) ([6f51a9f](https://github.com/constructive-io/pgsql-parser/commit/6f51a9f20eaa4e05bf92af9c9e69cc68d98cd103))
+
 ## [18.5.12](https://github.com/constructive-io/pgsql-parser/compare/pgsql-deparser%4018.5.11...pgsql-deparser%4018.5.12) (2026-12-28)
 
 ### Bug Fixes
