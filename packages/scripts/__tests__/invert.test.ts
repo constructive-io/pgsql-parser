@@ -78,12 +78,12 @@ describe('revertFor', () => {
 
   it('inverts ALTER TABLE ADD COLUMN as DROP COLUMN', () => {
     expect(revert('ALTER TABLE app.users ADD COLUMN age int;'))
-      .toEqual({ sql: 'ALTER TABLE app.users \n  DROP COLUMN age RESTRICT;', warnings: [] });
+      .toEqual({ sql: 'ALTER TABLE app.users\n  DROP COLUMN age RESTRICT;', warnings: [] });
   });
 
   it('inverts ALTER TABLE ADD CONSTRAINT as DROP CONSTRAINT', () => {
     expect(revert('ALTER TABLE app.users ADD CONSTRAINT users_age_ck CHECK (age > 0);'))
-      .toEqual({ sql: 'ALTER TABLE app.users \n  DROP CONSTRAINT users_age_ck RESTRICT;', warnings: [] });
+      .toEqual({ sql: 'ALTER TABLE app.users\n  DROP CONSTRAINT users_age_ck RESTRICT;', warnings: [] });
   });
 
   it('warns on unnamed constraints instead of guessing the assigned name', () => {
@@ -94,16 +94,16 @@ describe('revertFor', () => {
 
   it('inverts ENABLE/FORCE ROW LEVEL SECURITY', () => {
     expect(revert('ALTER TABLE app.users ENABLE ROW LEVEL SECURITY;'))
-      .toEqual({ sql: 'ALTER TABLE app.users \n  DISABLE ROW LEVEL SECURITY;', warnings: [] });
+      .toEqual({ sql: 'ALTER TABLE app.users\n  DISABLE ROW LEVEL SECURITY;', warnings: [] });
     expect(revert('ALTER TABLE app.users FORCE ROW LEVEL SECURITY;'))
-      .toEqual({ sql: 'ALTER TABLE app.users \n  NO FORCE ROW LEVEL SECURITY;', warnings: [] });
+      .toEqual({ sql: 'ALTER TABLE app.users\n  NO FORCE ROW LEVEL SECURITY;', warnings: [] });
   });
 
   it('inverts multi-command ALTER TABLE in reverse command order', () => {
     const result = revert('ALTER TABLE app.users ADD COLUMN age int, ADD CONSTRAINT age_ck CHECK (age > 0);');
     expect(result.sql).toEqual(
-      'ALTER TABLE app.users \n  DROP CONSTRAINT age_ck RESTRICT;\n\n' +
-      'ALTER TABLE app.users \n  DROP COLUMN age RESTRICT;'
+      'ALTER TABLE app.users\n  DROP CONSTRAINT age_ck RESTRICT;\n\n' +
+      'ALTER TABLE app.users\n  DROP COLUMN age RESTRICT;'
     );
     expect(result.warnings).toEqual([]);
   });
@@ -369,7 +369,7 @@ describe('revertFor — extended vocabulary', () => {
 
   it('detaches attached partitions', () => {
     const result = revert('ALTER TABLE app.parted ATTACH PARTITION app.p1 FOR VALUES FROM (1) TO (10);');
-    expect(result.sql).toEqual('ALTER TABLE app.parted \n  DETACH PARTITION app.p1;');
+    expect(result.sql).toEqual('ALTER TABLE app.parted\n  DETACH PARTITION app.p1;');
     expect(result.warnings).toEqual([]);
   });
 

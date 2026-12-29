@@ -189,10 +189,10 @@ FROM my_schema.users
 WHERE
   status = 'active';
 
-ALTER TABLE my_schema.users 
+ALTER TABLE my_schema.users
   ADD COLUMN bio text;
 
-ALTER TABLE other_schema.audit_log 
+ALTER TABLE other_schema.audit_log
   ADD COLUMN ip_address inet;
 
 CREATE SEQUENCE my_schema.users_id_seq;

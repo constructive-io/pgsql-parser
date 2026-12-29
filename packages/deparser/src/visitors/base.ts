@@ -138,9 +138,8 @@ export class DeparserContext {
   /** Joins parts with spaces; a part that starts its own line needs none. */
   words(parts: string[]): string {
     const newline = this.newline();
-    return parts
-      .map((part, index) => (index === 0 || (this.prettyMode && part.startsWith(newline)) ? part : ' ' + part))
-      .join('');
+    const startsLine = (part: string) => this.prettyMode && newline !== '' && part.startsWith(newline);
+    return parts.map((part, index) => (index === 0 || startsLine(part) ? part : ' ' + part)).join('');
   }
 
   /** Operands of AND / OR: each operator starts its own indented line when pretty. */

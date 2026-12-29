@@ -5,37 +5,37 @@ exports[`restructureSql — atomize explodes CREATE TABLE into bare create + per
 
 );
 
-ALTER TABLE app.users 
+ALTER TABLE app.users
   ADD COLUMN id uuid
     DEFAULT gen_random_uuid();
 
-ALTER TABLE app.users 
+ALTER TABLE app.users
   ADD COLUMN email text
     NOT NULL;
 
-ALTER TABLE app.users 
-  ADD CONSTRAINT users_email_uniq 
+ALTER TABLE app.users
+  ADD CONSTRAINT users_email_uniq
     UNIQUE (email);
 
-ALTER TABLE app.users 
+ALTER TABLE app.users
   ADD PRIMARY KEY (id);
 
 CREATE TABLE app.orders (
 
 );
 
-ALTER TABLE app.orders 
+ALTER TABLE app.orders
   ADD COLUMN id uuid;
 
-ALTER TABLE app.orders 
+ALTER TABLE app.orders
   ADD COLUMN user_id uuid;
 
-ALTER TABLE app.orders 
+ALTER TABLE app.orders
   ADD PRIMARY KEY (id);
 
-ALTER TABLE app.orders 
+ALTER TABLE app.orders
   ADD 
-    FOREIGN KEY(user_id)
+    FOREIGN KEY (user_id)
     REFERENCES app.users (id);"
 `;
 
@@ -51,7 +51,7 @@ CREATE TABLE app.orders (
   user_id uuid,
   CONSTRAINT orders_pkey PRIMARY KEY (id),
   CONSTRAINT orders_user_fk
-    FOREIGN KEY(user_id)
+    FOREIGN KEY (user_id)
     REFERENCES app.users (id)
 );"
 `;
@@ -68,13 +68,13 @@ CREATE TABLE app.a (
   b_id uuid,
   CONSTRAINT a_pkey PRIMARY KEY (id),
   CONSTRAINT a_b_fk
-    FOREIGN KEY(b_id)
+    FOREIGN KEY (b_id)
     REFERENCES app.b (id)
 );
 
-ALTER TABLE app.b 
+ALTER TABLE app.b
   ADD CONSTRAINT b_a_fk
-    FOREIGN KEY(a_id)
+    FOREIGN KEY (a_id)
     REFERENCES app.a (id);"
 `;
 
@@ -91,8 +91,8 @@ CREATE TABLE app.orders (
   CONSTRAINT orders_pkey PRIMARY KEY (id)
 );
 
-ALTER TABLE app.orders 
+ALTER TABLE app.orders
   ADD CONSTRAINT orders_user_fk
-    FOREIGN KEY(user_id)
+    FOREIGN KEY (user_id)
     REFERENCES app.users (id);"
 `;
