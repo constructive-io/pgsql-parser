@@ -11,11 +11,23 @@ const DEPARSER_SRC_DIR = 'src';
 const VERSIONS_DIR = 'versions';
 const VERSIONS = [13, 14, 15, 16, 17];
 
-// Types to strip
-const TYPES_TO_STRIP = ['Node', '@pgsql/types'];
+// Names a file imports from @pgsql/types; every reference to one becomes 'any'
+function importedTypeNames(sourceFile: ts.SourceFile): Set<string> {
+  const names = new Set<string>(['Node']);
+  for (const statement of sourceFile.statements) {
+    if (!ts.isImportDeclaration(statement)) continue;
+    if (!ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== '@pgsql/types') continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const element of bindings.elements) names.add(element.name.text);
+    }
+  }
+  return names;
+}
 
 function stripTypes(sourceFile: ts.SourceFile, fileName: string): string {
   const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
+  const stripped = importedTypeNames(sourceFile);
   
   const transformer: ts.TransformerFactory<ts.SourceFile> = (context) => {
     const visit: ts.Visitor = (node) => {
@@ -37,7 +49,7 @@ function stripTypes(sourceFile: ts.SourceFile, fileName: string): string {
         const typeName = node.typeName.getText();
         
         // Replace Node type
-        if (typeName === 'Node') {
+        if (stripped.has(typeName)) {
           return ts.factory.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword);
         }
         
@@ -61,7 +73,7 @@ function stripTypes(sourceFile: ts.SourceFile, fileName: string): string {
         const typeText = node.type.getText();
         
         // Remove assertions with Node type
-        if (typeText === 'Node') {
+        if (stripped.has(typeText)) {
           return node.expression;
         }
         
@@ -74,7 +86,7 @@ function stripTypes(sourceFile: ts.SourceFile, fileName: string): string {
       // Replace parameter type annotations
       if (ts.isParameter(node) && node.type) {
         const typeText = node.type.getText();
-        if (typeText === 'Node' || typeText.startsWith('t.')) {
+        if (stripped.has(typeText) || typeText.startsWith('t.')) {
           return ts.factory.updateParameterDeclaration(
             node,
             node.modifiers,
@@ -90,7 +102,7 @@ function stripTypes(sourceFile: ts.SourceFile, fileName: string): string {
       // Replace variable type annotations
       if (ts.isVariableDeclaration(node) && node.type) {
         const typeText = node.type.getText();
-        if (typeText === 'Node' || typeText.startsWith('t.')) {
+        if (stripped.has(typeText) || typeText.startsWith('t.')) {
           return ts.factory.updateVariableDeclaration(
             node,
             node.name,
@@ -104,7 +116,7 @@ function stripTypes(sourceFile: ts.SourceFile, fileName: string): string {
       // Replace return type annotations
       if ((ts.isMethodDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isArrowFunction(node)) && node.type) {
         const typeText = node.type.getText();
-        if (typeText === 'Node' || typeText.startsWith('t.')) {
+        if (stripped.has(typeText) || typeText.startsWith('t.')) {
           if (ts.isMethodDeclaration(node)) {
             return ts.factory.updateMethodDeclaration(
               node,
@@ -145,7 +157,7 @@ function stripTypes(sourceFile: ts.SourceFile, fileName: string): string {
       // Handle property declarations with types
       if (ts.isPropertyDeclaration(node) && node.type) {
         const typeText = node.type.getText();
-        if (typeText === 'Node' || typeText.startsWith('t.')) {
+        if (stripped.has(typeText) || typeText.startsWith('t.')) {
           return ts.factory.updatePropertyDeclaration(
             node,
             node.modifiers,
@@ -163,7 +175,7 @@ function stripTypes(sourceFile: ts.SourceFile, fileName: string): string {
         const hasTypesExtension = node.heritageClauses?.some(clause => 
           clause.types.some(type => {
             const typeText = type.expression.getText();
-            return typeText.startsWith('t.') || typeText === 'Node';
+            return typeText.startsWith('t.') || stripped.has(typeText);
           })
         );
         

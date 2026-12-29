@@ -106,3 +106,34 @@ jobs:
             echo "::error::Generated files are stale. Run 'pnpm build', 'npm run kitchen-sink' in packages/deparser and 'npm run fixtures' in packages/plpgsql-deparser, then commit the result."
             exit 1
           fi
+
+  # The PG 13-17 deparsers are generated from the PG 18 source with its types stripped,
+  # and are only built at publish time otherwise
+  legacy-deparser-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v3
+
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: install dependencies
+        run: pnpm install
+
+      - name: generate PG 13-17 deparsers
+        run: pnpm --filter pgsql-deparser run prepare-versions
+
+      - name: build PG 13-17 deparsers
+        working-directory: packages/deparser/versions
+        run: |
+          pnpm install --no-frozen-lockfile
+          PATH="$GITHUB_WORKSPACE/node_modules/.bin:$PATH" pnpm -r run build
