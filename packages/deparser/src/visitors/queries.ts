@@ -378,7 +378,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
       // The parser repeats the source on each column of the assignment, numbered from 1
       const names: string[] = [];
       do {
-        names.push(QuoteUtils.quoteIdentifier((targets[i] as { ResTarget: t.ResTarget }).ResTarget.name));
+        names.push(this.assignmentTarget((targets[i] as { ResTarget: t.ResTarget }).ResTarget, context));
         i++;
       } while (i < targets.length && multiAssignRefOf(targets[i])?.MultiAssignRef?.colno === names.length + 1);
 
@@ -441,22 +441,21 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     return output.join(' ');
   }
 
+  /** Assigned column with its subscripts and field names, as in b[1:2] or c.x. */
+  private assignmentTarget(node: t.ResTarget, context: DeparserContext): string {
+    const indirection = ListUtils.unwrapList(node.indirection).map(item =>
+      item.String
+        ? `.${QuoteUtils.quoteIdentifierAfterDot(nameOf(item))}`
+        : this.visit(item, context),
+    );
+    return QuoteUtils.quoteIdentifier(node.name) + indirection.join('');
+  }
+
   ResTarget(node: t.ResTarget, context: DeparserContext): string {
     const output: string[] = [];
 
     if (context.update && node.name) {
-      output.push(QuoteUtils.quoteIdentifier(node.name));
-
-      // Handle indirection (array indexing, field access, etc.)
-      if (node.indirection && node.indirection.length > 0) {
-        const indirectionStrs = ListUtils.unwrapList(node.indirection).map(item => {
-          if (item.String) {
-            return `.${QuoteUtils.quoteIdentifierAfterDot(nameOf(item))}`;
-          }
-          return this.visit(item, context);
-        });
-        output.push(indirectionStrs.join(''));
-      }
+      output.push(this.assignmentTarget(node, context));
 
       output.push('=');
       if (node.val) {

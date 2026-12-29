@@ -81,7 +81,6 @@
     "postgres_regress/reloptions-58.sql"
   ],
   "postgres_regress/rules.sql": [
-    "postgres_regress/rules-481.sql",
     "postgres_regress/rules-573.sql"
   ],
   "postgres_regress/sequence.sql": [

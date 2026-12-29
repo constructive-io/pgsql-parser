@@ -66,4 +66,12 @@ describe('ON CONFLICT DO UPDATE assignments', () => {
     expect(compact(tree)).toBe(sql);
     expect(JSON.stringify(tree)).toBe(before);
   });
+
+  it.each([
+    `${insert} (b[1:2], c.x) = (SELECT 2, 3)`,
+    `${insert} a = 1, (b[1], c."X y") = ROW(2, 3)`,
+    'UPDATE t SET a = 1, (b[1:2], c.x) = (SELECT 2, 3)',
+  ])('keeps subscripts and field names of assigned columns: %s', sql => {
+    expect(compact(parseSync(sql))).toBe(sql);
+  });
 });
