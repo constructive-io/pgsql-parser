@@ -534,7 +534,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
       .filter(item => item != null && this.getNodeType(item) !== 'undefined')
       .map(item => {
         if (this.getNodeType(item) === 'ResTarget') {
-          const resTarget = this.getNodeData(item) as any;
+          const resTarget = this.getNodeData(item);
           const val = resTarget.val ? this.visit(resTarget.val, context) : '';
           const alias = resTarget.name ? ` AS ${QuoteUtils.quoteIdentifier(resTarget.name)}` : '';
           return val + alias;
@@ -696,7 +696,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     return this.visit(node, context);
   }
 
-  LockingClause(node: any, context: DeparserContext): string {
+  LockingClause(node: t.LockingClause, context: DeparserContext): string {
     const output: string[] = [];
 
     switch (node.strength) {
@@ -849,7 +849,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
 
       if (node.indirection && node.indirection.length > 0) {
         const indirectionStr = node.indirection
-          .map((ind: any) => this.visit(ind, context))
+          .map(ind => this.visit(ind, context))
           .join('');
         nameWithIndirection += indirectionStr;
       }
@@ -860,7 +860,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     output.push(':=');
 
     if (node.val) {
-      const valAny = node.val as any;
+      const valAny = node.val;
       if (valAny.targetList) {
         output.push('SELECT');
         const targets = ListUtils.unwrapList(valAny.targetList)
@@ -1113,12 +1113,12 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
             const nodeType = this.getNodeType(func);
             if (nodeType === 'List') {
               // Handle List containing [FuncCall, List of ColumnDefs]
-              const listData = this.getNodeData(func) as any;
+              const listData = this.getNodeData(func);
               if (listData && listData.items && Array.isArray(listData.items)) {
                 const items = listData.items;
                 if (items.length >= 2) {
                   const funcCall = this.visit(items[0], context);
-                  const coldefList = this.getNodeData(items[1]) as any;
+                  const coldefList = this.getNodeData(items[1]);
                   if (coldefList && coldefList.items && Array.isArray(coldefList.items)) {
                     const coldefs = coldefList.items
                       .map((coldef: any) => this.visit(coldef, context))
@@ -1149,7 +1149,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
             const nodeType = this.getNodeType(func);
             if (nodeType === 'List') {
               // Handle List containing [FuncCall, potentially empty second item]
-              const listData = this.getNodeData(func) as any;
+              const listData = this.getNodeData(func);
               if (listData && listData.items && Array.isArray(listData.items)) {
                 const items = listData.items;
                 if (items.length >= 1) {
@@ -1196,24 +1196,24 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     const output: string[] = [];
 
     if (node.relation) {
-      output.push(this.visit(node.relation as any, context));
+      output.push(this.visit(node.relation, context));
     }
 
     output.push('TABLESAMPLE');
 
     if (node.method && node.method.length > 0) {
-      const methodParts = node.method.map((m: any) => this.visit(m, context));
+      const methodParts = node.method.map(m => this.visit(m, context));
       output.push(methodParts.join('.'));
     }
 
     if (node.args && node.args.length > 0) {
-      const argStrs = node.args.map((arg: any) => this.visit(arg, context));
+      const argStrs = node.args.map(arg => this.visit(arg, context));
       output.push(`(${argStrs.join(', ')})`);
     }
 
     if (node.repeatable) {
       output.push('REPEATABLE');
-      output.push(`(${this.visit(node.repeatable as any, context)})`);
+      output.push(`(${this.visit(node.repeatable, context)})`);
     }
 
     return output.join(' ');

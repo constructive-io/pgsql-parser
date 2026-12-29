@@ -137,7 +137,7 @@ export abstract class TableVisitors extends QueryVisitors {
     // Handle table options like WITH (fillfactor=10)
     if (node.options && node.options.length > 0) {
       const createStmtContext = context.spawn('CreateStmt');
-      const optionStrs = node.options.map((option: any) => {
+      const optionStrs = node.options.map(option => {
         return this.deparse(option, createStmtContext);
       });
       output.push('WITH', `(${optionStrs.join(', ')})`);
@@ -468,7 +468,7 @@ export abstract class TableVisitors extends QueryVisitors {
       this.appendIndexConstraintOptions(node, output, context);
       if (node.where_clause) {
         output.push('WHERE');
-        output.push(context.parens(this.visit(node.where_clause as any, context)));
+        output.push(context.parens(this.visit(node.where_clause, context)));
       }
       break;
     }
@@ -780,7 +780,7 @@ export abstract class TableVisitors extends QueryVisitors {
 
     if (node.relations && node.relations.length > 0) {
       const relations = node.relations
-        .map((relation: any) => this.visit(relation, context))
+        .map(relation => this.visit(relation, context))
         .join(', ');
       output.push(relations);
     }
@@ -1255,7 +1255,7 @@ export abstract class TableVisitors extends QueryVisitors {
         } else {
           output.push('ALTER CONSTRAINT');
           if (node.def && this.getNodeType(node.def) === 'Constraint') {
-            const constraintData = this.getNodeData(node.def) as any;
+            const constraintData = this.getNodeData(node.def);
             if (constraintData.conname) {
               output.push(QuoteUtils.quoteIdentifier(constraintData.conname));
               if (constraintData.deferrable !== undefined) {
@@ -1745,7 +1745,7 @@ export abstract class TableVisitors extends QueryVisitors {
 
     if (node.sequence) {
       const sequenceName: string[] = [];
-      const seq = node.sequence as any;
+      const seq = node.sequence;
       if (seq.schemaname) {
         sequenceName.push(QuoteUtils.quoteIdentifier(seq.schemaname));
       }
@@ -1779,7 +1779,7 @@ export abstract class TableVisitors extends QueryVisitors {
 
     if (node.sequence) {
       const sequenceName: string[] = [];
-      const seq = node.sequence as any;
+      const seq = node.sequence;
       if (seq.schemaname) {
         sequenceName.push(QuoteUtils.quoteIdentifier(seq.schemaname));
       }
@@ -1892,7 +1892,7 @@ export abstract class TableVisitors extends QueryVisitors {
     output.push('AS');
 
     if (node.query) {
-      output.push(this.visit(node.query as any, context));
+      output.push(this.visit(node.query, context));
     }
 
     if (node.into && node.into.skipData) {
@@ -1958,7 +1958,7 @@ export abstract class TableVisitors extends QueryVisitors {
 
     if (node.relation) {
       // Handle relation node directly as RangeVar since it contains the RangeVar properties
-      output.push(this.RangeVar(node.relation as any, context));
+      output.push(this.RangeVar(node.relation, context));
     }
 
     if (node.whereClause) {
@@ -2027,7 +2027,7 @@ export abstract class TableVisitors extends QueryVisitors {
     if (node.base && node.base.relation) {
       const relationContext = context.spawn('CreateForeignTableStmt');
       // Handle relation node directly as RangeVar since it contains the RangeVar properties
-      output.push(this.RangeVar(node.base.relation as any, relationContext));
+      output.push(this.RangeVar(node.base.relation, relationContext));
     }
 
     if (node.base && node.base.tableElts) {

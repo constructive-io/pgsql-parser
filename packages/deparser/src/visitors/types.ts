@@ -188,7 +188,7 @@ export abstract class TypeVisitors extends CoreVisitors {
     if (mods.length === 1) {
       const mod = mods[0];
       if (mod && typeof mod === 'object') {
-        const aConst = (mod as any).A_Const;
+        const aConst = (mod).A_Const;
         if (aConst && aConst.ival !== undefined) {
           const ivalValue = typeof aConst.ival === 'object' ? aConst.ival.ival : aConst.ival;
           if (ivalValue !== undefined) {
@@ -208,13 +208,13 @@ export abstract class TypeVisitors extends CoreVisitors {
       const secondMod = mods[1];
 
       if (firstMod && typeof firstMod === 'object') {
-        const firstConst = (firstMod as any).A_Const;
+        const firstConst = (firstMod).A_Const;
         if (firstConst && firstConst.ival !== undefined) {
           const firstValue = typeof firstConst.ival === 'object' ? firstConst.ival.ival : firstConst.ival;
 
           // Check if second mod is precision (empty ival object or specific precision value)
           if (secondMod && typeof secondMod === 'object') {
-            const secondConst = (secondMod as any).A_Const;
+            const secondConst = (secondMod).A_Const;
             if (secondConst && secondConst.ival !== undefined) {
               const secondValue = typeof secondConst.ival === 'object' ?
                 (secondConst.ival.ival !== undefined ? secondConst.ival.ival : 0) :
@@ -234,7 +234,7 @@ export abstract class TypeVisitors extends CoreVisitors {
 
     const fieldSpecs = mods.map(mod => {
       if (mod && typeof mod === 'object') {
-        const aConst = (mod as any).A_Const;
+        const aConst = (mod).A_Const;
         if (aConst && aConst.ival !== undefined) {
           const ivalValue = typeof aConst.ival === 'object' ? aConst.ival.ival : aConst.ival;
           if (ivalValue !== undefined) {
@@ -257,7 +257,7 @@ export abstract class TypeVisitors extends CoreVisitors {
     const mods = ListUtils.unwrapList(typmods);
     const filteredMods = mods.filter(mod => {
       if (mod && typeof mod === 'object') {
-        const aConst = (mod as any).A_Const;
+        const aConst = (mod).A_Const;
         if (aConst && aConst.ival) {
           // Handle both direct number and nested object structures
           const ivalValue = typeof aConst.ival === 'object' ? aConst.ival.ival : aConst.ival;

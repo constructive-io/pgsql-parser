@@ -684,7 +684,7 @@ export abstract class JsonXmlVisitors extends ExpressionVisitors {
         output.push('CONTENT');
       }
 
-      output.push(this.visit(node.expr as any, context));
+      output.push(this.visit(node.expr, context));
       output.push('AS');
       output.push(this.TypeName(node.typeName, context));
       if (node.indent) {

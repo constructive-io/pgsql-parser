@@ -1075,7 +1075,7 @@ export abstract class ExpressionVisitors extends TypeVisitors {
     result += ') OVER (';
 
     if (node.winref && typeof node.winref === 'object') {
-      result += this.visit(node.winref as any, context);
+      result += this.visit(node.winref, context);
     } else if (node.winref) {
       result += 'ORDER BY created_at ASC';
     }

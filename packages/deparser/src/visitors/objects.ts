@@ -52,11 +52,11 @@ export abstract class ObjectVisitors extends TableVisitors {
 
       if (node.parameters && node.parameters.length > 0) {
         const params = node.parameters
-          .filter((param: any) => {
+          .filter(param => {
             const paramData = this.getNodeData(param);
             return paramData.mode !== 'FUNC_PARAM_TABLE';
           })
-          .map((param: any) => this.visit(param, context));
+          .map(param => this.visit(param, context));
 
         if (params.length > 0) {
           output.push(funcName + context.block(params));
@@ -68,27 +68,27 @@ export abstract class ObjectVisitors extends TableVisitors {
       }
     }
 
-    const hasTableParams = node.parameters && node.parameters.some((param: any) => {
+    const hasTableParams = node.parameters && node.parameters.some(param => {
       const paramData = this.getNodeData(param);
       return paramData.mode === 'FUNC_PARAM_TABLE';
     });
 
     if (hasTableParams) {
       const tableParams = node.parameters
-        .filter((param: any) => {
+        .filter(param => {
           const paramData = this.getNodeData(param);
           return paramData.mode === 'FUNC_PARAM_TABLE';
         })
-        .map((param: any) => this.visit(param, context));
+        .map(param => this.visit(param, context));
       output.push('RETURNS TABLE ' + context.block(tableParams));
     } else if (node.returnType) {
       output.push('RETURNS');
-      output.push(this.TypeName(node.returnType as any, context));
+      output.push(this.TypeName(node.returnType, context));
     }
 
     if (node.options && node.options.length > 0) {
       const funcContext = context.spawn('CreateFunctionStmt');
-      const options = node.options.map((opt: any) => this.visit(opt, funcContext));
+      const options = node.options.map(opt => this.visit(opt, funcContext));
       output.push(...options);
     }
 
@@ -164,7 +164,7 @@ export abstract class ObjectVisitors extends TableVisitors {
     }
 
     if (node.argType) {
-      output.push(this.TypeName(node.argType as any, context));
+      output.push(this.TypeName(node.argType, context));
     }
 
     if (node.defexpr) {
@@ -1198,13 +1198,13 @@ export abstract class ObjectVisitors extends TableVisitors {
     const transforms: string[] = [];
     if (node.fromsql) {
       // Handle ObjectWithArgs directly to avoid visitor routing issues
-      const fromSqlName = this.ObjectWithArgs(node.fromsql as any, context);
+      const fromSqlName = this.ObjectWithArgs(node.fromsql, context);
       transforms.push(`FROM SQL WITH FUNCTION ${fromSqlName}`);
     }
 
     if (node.tosql) {
       // Handle ObjectWithArgs directly to avoid visitor routing issues
-      const toSqlName = this.ObjectWithArgs(node.tosql as any, context);
+      const toSqlName = this.ObjectWithArgs(node.tosql, context);
       transforms.push(`TO SQL WITH FUNCTION ${toSqlName}`);
     }
 
