@@ -695,7 +695,7 @@ export abstract class UtilityVisitors extends ObjectVisitors {
       for (const arg of args) {
         const nodeType = this.getNodeType(arg);
         if (nodeType === 'DefElem') {
-          const defElem = this.getNodeData(arg) as any;
+          const defElem = this.getNodeData(arg);
           if (defElem.defname === 'language') {
             const langValue = this.visit(defElem.arg, doContext);
             processedArgs.push(`LANGUAGE ${langValue}`);
@@ -703,7 +703,7 @@ export abstract class UtilityVisitors extends ObjectVisitors {
             // Handle code block with configurable delimiter
             const argNodeType = this.getNodeType(defElem.arg);
             if (argNodeType === 'String') {
-              const stringNode = this.getNodeData(defElem.arg) as any;
+              const stringNode = this.getNodeData(defElem.arg);
               const delimiter = this.getFunctionDelimiter(stringNode.sval);
               processedArgs.push(`${delimiter}${stringNode.sval}${delimiter}`);
             } else {
@@ -1051,15 +1051,15 @@ export abstract class UtilityVisitors extends ObjectVisitors {
         output.push(this.accessMethodObjectName(node.object, context));
       } else if ((node.renameType === 'OBJECT_TYPE' || node.renameType === 'OBJECT_DOMAIN' || node.renameType === 'OBJECT_STATISTIC_EXT') && (node.object as any).List) {
         // Qualified type names - join List parts with dots
-        const items = ListUtils.unwrapList(node.object as any);
+        const items = ListUtils.unwrapList(node.object);
         const parts = items
-          .map((item: any) => item.String?.sval)
-          .filter((s: any) => typeof s === 'string')
+          .map(item => item.String?.sval)
+          .filter(s => typeof s === 'string')
           .map((s: string) => QuoteUtils.quoteIdentifier(s));
         output.push(parts.join('.'));
       } else if (node.renameType === 'OBJECT_SCHEMA' && (node.object as any).List) {
         // Handle schema names - extract from List structure
-        const items = ListUtils.unwrapList(node.object as any);
+        const items = ListUtils.unwrapList(node.object);
         if (items.length > 0 && items[0].String) {
           output.push(QuoteUtils.quoteIdentifier(items[0].String.sval));
         } else {
@@ -1203,8 +1203,8 @@ export abstract class UtilityVisitors extends ObjectVisitors {
       if (node.objects && node.objects.length > 0) {
         const qualifiedKinds = ['OBJECT_TYPE', 'OBJECT_DOMAIN'];
         const objects = ListUtils.unwrapList(node.objects)
-          .map(obj => qualifiedKinds.includes(node.objtype) && (obj as any).List
-            ? ListUtils.unwrapList((obj as any).List.items).map((item: any) => this.visit(item, context)).join('.')
+          .map(obj => qualifiedKinds.includes(node.objtype) && (obj).List
+            ? ListUtils.unwrapList((obj).List.items).map(item => this.visit(item, context)).join('.')
             : this.visit(obj, context))
           .join(', ');
         output.push(objects);
@@ -1369,12 +1369,7 @@ export abstract class UtilityVisitors extends ObjectVisitors {
     }
 
     if (node.action) {
-      const actionStr = this.GrantStmt(node.action, context);
-      if (context.isPretty()) {
-        return output.join(' ') + context.newline() + context.indent(actionStr);
-      } else {
-        output.push(actionStr);
-      }
+      return context.clause(output.join(' '), [this.GrantStmt(node.action, context)]);
     }
 
     return output.join(' ');

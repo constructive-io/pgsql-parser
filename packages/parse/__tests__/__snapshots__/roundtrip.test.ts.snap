@@ -2,9 +2,9 @@
 
 exports[`fixture round-trip (CST) alter-and-drop deparsed output matches snapshot 1`] = `
 "-- Add columns to existing table
-ALTER TABLE app.users 
+ALTER TABLE app.users
   ADD COLUMN bio text;
-ALTER TABLE app.users 
+ALTER TABLE app.users
   ADD COLUMN avatar_url text;
 
 -- Rename a column
@@ -46,7 +46,7 @@ SELECT 4;"
 
 exports[`fixture round-trip (CST) grants-and-policies deparsed output matches snapshot 1`] = `
 "-- RLS policies for the users table
-ALTER TABLE app.users 
+ALTER TABLE app.users
   ENABLE ROW LEVEL SECURITY;
 
 -- Admins can see all rows

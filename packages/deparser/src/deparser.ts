@@ -7,13 +7,13 @@ import { NodeVisitors } from './visitors/node-tags';
 import { UtilityVisitors } from './visitors/utility';
 
 // Type guards for better type safety
-function isParseResult(obj: any): obj is t.ParseResult {
+function isParseResult(obj: unknown): obj is t.ParseResult {
   // A ParseResult is an object that could have stmts (but not required)
   // and is not already wrapped as a Node
   // IMPORTANT: ParseResult.stmts is "repeated RawStmt" in protobuf, meaning
   // the array contains RawStmt objects inline (not wrapped as { RawStmt: ... })
   // Example: { version: 170004, stmts: [{ stmt: {...}, stmt_len: 32 }] }
-  return obj && typeof obj === 'object' &&
+  return !!obj && typeof obj === 'object' &&
     !Array.isArray(obj) &&
     !('ParseResult' in obj) &&
     !('RawStmt' in obj) &&

@@ -420,7 +420,7 @@ export abstract class CoreVisitors {
     if (!node.items || node.items.length === 0) {
       return '';
     }
-    return node.items.map((item: any) => this.visit(item, context)).join(', ');
+    return node.items.map(item => this.visit(item, context)).join(', ');
   }
 
   private tableOption(node: t.DefElem, context: DeparserContext): string {
@@ -779,12 +779,12 @@ export abstract class CoreVisitors {
     return this.defaultOption(node, this.optionArg(node, context));
   }
 
-  private optionArg(node: t.DefElem, context: DeparserContext): any {
+  private optionArg(node: t.DefElem, context: DeparserContext): string {
     return this.visit(node.arg, context.spawn('DefElem'));
   }
 
   // name = value
-  private defaultOption(node: t.DefElem, argValue: any): string {
+  private defaultOption(node: t.DefElem, argValue: string): string {
     const quotedDefname = QuoteUtils.quoteIdentifier(node.defname);
     const argType = this.getNodeType(node.arg);
     if (argType === 'TypeName' || argType === 'Integer' || argType === 'Float' || argType === 'Boolean') {
@@ -882,7 +882,7 @@ export abstract class CoreVisitors {
   }
 
   protected qualifiedOperatorName(objname: t.Node[]): string {
-    const names = ListUtils.unwrapList(objname).map((item: any) => item?.String?.sval ?? item?.String?.str);
+    const names = ListUtils.unwrapList(objname).map(item => item?.String?.sval ?? item?.String?.str);
     const operator = validateOperatorName(names.pop());
     return [...names.map(name => QuoteUtils.quoteIdentifier(name)), operator].join('.');
   }
@@ -995,7 +995,7 @@ export abstract class CoreVisitors {
           : QuoteUtils.quoteIdentifier(listItems[0].String.sval);
         return `${quotedDefname} = ${val}`;
       }
-      if (listItems.length > 1 && listItems.every((item: any) => item.String)) {
+      if (listItems.length > 1 && listItems.every(item => item.String)) {
         return `${quotedDefname} = OPERATOR(${this.qualifiedOperatorName(listItems)})`;
       }
     }
@@ -1108,7 +1108,7 @@ export abstract class CoreVisitors {
         const listData = this.getNodeData(node.arg);
         const listItems = ListUtils.unwrapList(listData.items);
         const preservedName = this.preserveOperatorDefElemCase(node.defname);
-        if (listItems.length > 0 && listItems.every((item: any) => item.String)) {
+        if (listItems.length > 0 && listItems.every(item => item.String)) {
           return `${preservedName} = ${this.deparseOperatorName(listItems, context)}`;
         }
       }
@@ -1208,7 +1208,7 @@ export abstract class CoreVisitors {
     return '';
   }
 
-  private quoteDefElemArg(arg: any, argValue: any): any {
+  private quoteDefElemArg(arg: Node | undefined, argValue: string): string {
     if (arg && this.getNodeType(arg) === 'String') {
       return QuoteUtils.escape(this.getNodeData(arg).sval || '');
     }
@@ -1217,7 +1217,7 @@ export abstract class CoreVisitors {
       : argValue;
   }
 
-  private formatOptionValue(arg: any, argValue: any): any {
+  private formatOptionValue(arg: Node | undefined, argValue: string): string {
     if (arg && this.getNodeType(arg) === 'String') {
       const sval: string = this.getNodeData(arg).sval || '';
       return /^[a-z_][a-z0-9_]*$/.test(sval) && keywordKindOf(sval) === 'NO_KEYWORD'

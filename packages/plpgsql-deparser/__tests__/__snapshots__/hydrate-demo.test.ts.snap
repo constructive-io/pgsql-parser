@@ -71,7 +71,7 @@ BEGIN
   IF p_debug THEN
       RAISE NOTICE 'big_kitchen_sink start=% org=% user=% from=% to=% min_total=%', v_now, p_org_id, p_user_id, p_from_ts, p_to_ts, v_min_total;
   END IF;
-  WITH 
+  WITH
     base AS (SELECT
       o.id,
       o.total_amount::numeric AS total_amount,

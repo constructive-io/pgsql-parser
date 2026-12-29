@@ -323,7 +323,7 @@ END$$;
 CREATE FUNCTION myapp_v2.get_top_customers(
   p_limit int
 ) RETURNS SETOF int LANGUAGE plpgsql AS $$BEGIN
-  RETURN QUERY WITH 
+  RETURN QUERY WITH
     customer_totals AS (SELECT
       user_id,
       sum(total) AS total_spent

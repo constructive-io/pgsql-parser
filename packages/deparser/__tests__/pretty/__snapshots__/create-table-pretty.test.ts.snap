@@ -30,7 +30,7 @@ exports[`pretty: pretty/create_table-2.sql 1`] = `
   created_at timestamp DEFAULT now(),
   updated_at timestamp,
   UNIQUE (name, category_id),
-  FOREIGN KEY(category_id)
+  FOREIGN KEY (category_id)
     REFERENCES categories (id)
 )"
 `;
@@ -69,7 +69,7 @@ exports[`pretty: pretty/create_table-6.sql 1`] = `
   total numeric(10, 2) CHECK (total > 0),
   status varchar(20) DEFAULT 'pending',
   created_at timestamp DEFAULT now(),
-  FOREIGN KEY(user_id)
+  FOREIGN KEY (user_id)
     REFERENCES users (id)
 )"
 `;
