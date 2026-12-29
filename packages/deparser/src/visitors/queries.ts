@@ -2,7 +2,7 @@ import { QuoteUtils } from '@pgsql/quotes';
 import { Node } from '@pgsql/types';
 import * as t from '@pgsql/types';
 
-import { keywordFor, persistenceKeyword } from '../utils/keywords';
+import { keywordFor, persistenceKeyword, sortDirectionKeyword, sortNullsKeyword } from '../utils/keywords';
 import { ListUtils } from '../utils/list-utils';
 import { nameOf } from '../utils/node-utils';
 import { DeparserContext } from './base';
@@ -14,6 +14,7 @@ const cteMaterializeKeywords = {
   CTEMaterializeNever: 'NOT MATERIALIZED'
 };
 
+const joinTypeKeywords = { JOIN_INNER: 'JOIN', JOIN_LEFT: 'LEFT JOIN', JOIN_FULL: 'FULL JOIN', JOIN_RIGHT: 'RIGHT JOIN' };
 const lockWaitKeywords = { LockWaitBlock: '', LockWaitSkip: 'SKIP LOCKED', LockWaitError: 'NOWAIT' };
 
 // SELECT, INSERT, UPDATE, DELETE, MERGE and their clauses
@@ -304,20 +305,8 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
         output.push('DO UPDATE SET');
         const targetList = ListUtils.unwrapList(node.onConflictClause.targetList);
 
-        if (targetList && targetList.length) {
-          const firstTarget = targetList[0];
-
-          if (firstTarget.ResTarget?.val?.MultiAssignRef && targetList.every(target => target.ResTarget?.val?.MultiAssignRef)) {
-            const sortedTargets = targetList.sort((a, b) => a.ResTarget.val.MultiAssignRef.colno - b.ResTarget.val.MultiAssignRef.colno);
-            const names = sortedTargets.map(target => QuoteUtils.quoteIdentifier(target.ResTarget.name));
-            output.push(context.parens(names.join(', ')));
-            output.push('=');
-            output.push(this.visit(firstTarget.ResTarget.val.MultiAssignRef.source, context));
-          } else {
-            const updateContext = context.spawn('UpdateStmt', { update: true });
-            const targets = targetList.map(target => this.visit(target as Node, updateContext));
-            output[output.length - 1] = context.clause(output[output.length - 1], targets);
-          }
+        if (targetList.length) {
+          output[output.length - 1] = context.clause(output[output.length - 1], this.updateAssignments(targetList, context));
         }
 
         if (node.onConflictClause.whereClause) {
@@ -350,7 +339,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     output.push('SET');
 
     if (node.targetList && node.targetList.length > 0) {
-      output.push(this.formatUpdateAssignments(node.targetList, context));
+      output.push(this.updateAssignments(ListUtils.unwrapList(node.targetList), context).join(', '));
     }
 
     if (node.fromClause) {
@@ -372,39 +361,31 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     return output.join(' ');
   }
 
-  private formatUpdateAssignments(targets: Node[], context: DeparserContext): string {
-    const targetList = ListUtils.unwrapList(targets);
-    const processedTargets = new Set<number>();
-    const assignmentParts: string[] = [];
+  /** SET items: columns assigned from one multi-column source are emitted together. */
+  private updateAssignments(targets: Node[], context: DeparserContext): string[] {
+    const assignments: string[] = [];
+    const multiAssignRefOf = (target: Node) => (target as { ResTarget?: t.ResTarget }).ResTarget?.val as { MultiAssignRef?: t.MultiAssignRef } | undefined;
 
-    for (let i = 0; i < targetList.length; i++) {
-      if (processedTargets.has(i)) continue;
+    for (let i = 0; i < targets.length;) {
+      const multiAssignRef = multiAssignRefOf(targets[i])?.MultiAssignRef;
 
-      const target = targetList[i];
-      const multiAssignRef = target.ResTarget?.val?.MultiAssignRef;
-
-      if (multiAssignRef) {
-        const relatedTargets = [];
-        for (let j = i; j < targetList.length; j++) {
-          const otherTarget = targetList[j];
-          const otherMultiAssignRef = otherTarget.ResTarget?.val?.MultiAssignRef;
-
-          if (otherMultiAssignRef &&
-              JSON.stringify(otherMultiAssignRef.source) === JSON.stringify(multiAssignRef.source)) {
-            relatedTargets.push(otherTarget);
-            processedTargets.add(j);
-          }
-        }
-
-        const names = relatedTargets.map(t => QuoteUtils.quoteIdentifier(t.ResTarget.name));
-        assignmentParts.push(`${context.parens(names.join(', '))} = ${this.visit(multiAssignRef.source, context)}`);
-      } else {
-        assignmentParts.push(this.visit(target, context.spawn('UpdateStmt', { update: true })));
-        processedTargets.add(i);
+      if (!multiAssignRef) {
+        assignments.push(this.visit(targets[i], context.spawn('UpdateStmt', { update: true })));
+        i++;
+        continue;
       }
+
+      // The parser repeats the source on each column of the assignment, numbered from 1
+      const names: string[] = [];
+      do {
+        names.push(this.assignmentTarget((targets[i] as { ResTarget: t.ResTarget }).ResTarget, context));
+        i++;
+      } while (i < targets.length && multiAssignRefOf(targets[i])?.MultiAssignRef?.colno === names.length + 1);
+
+      assignments.push(`${context.parens(names.join(', '))} = ${this.visit(multiAssignRef.source, context)}`);
     }
 
-    return assignmentParts.join(', ');
+    return assignments;
   }
 
   DeleteStmt(node: t.DeleteStmt, context: DeparserContext): string {
@@ -460,22 +441,21 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     return output.join(' ');
   }
 
+  /** Assigned column with its subscripts and field names, as in b[1:2] or c.x. */
+  private assignmentTarget(node: t.ResTarget, context: DeparserContext): string {
+    const indirection = ListUtils.unwrapList(node.indirection).map(item =>
+      item.String
+        ? `.${QuoteUtils.quoteIdentifierAfterDot(nameOf(item))}`
+        : this.visit(item, context),
+    );
+    return QuoteUtils.quoteIdentifier(node.name) + indirection.join('');
+  }
+
   ResTarget(node: t.ResTarget, context: DeparserContext): string {
     const output: string[] = [];
 
     if (context.update && node.name) {
-      output.push(QuoteUtils.quoteIdentifier(node.name));
-
-      // Handle indirection (array indexing, field access, etc.)
-      if (node.indirection && node.indirection.length > 0) {
-        const indirectionStrs = ListUtils.unwrapList(node.indirection).map(item => {
-          if (item.String) {
-            return `.${QuoteUtils.quoteIdentifierAfterDot(nameOf(item))}`;
-          }
-          return this.visit(item, context);
-        });
-        output.push(indirectionStrs.join(''));
-      }
+      output.push(this.assignmentTarget(node, context));
 
       output.push('=');
       if (node.val) {
@@ -599,19 +579,12 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
 
     if (node.sortby_dir === 'SORTBY_USING' && node.useOp) {
       output.push('USING', this.deparseOperatorName(ListUtils.unwrapList(node.useOp), context));
-    } else if (node.sortby_dir === 'SORTBY_ASC') {
-      output.push('ASC');
-    } else if (node.sortby_dir === 'SORTBY_DESC') {
-      output.push('DESC');
+    } else {
+      output.push(sortDirectionKeyword(node.sortby_dir));
     }
+    output.push(sortNullsKeyword(node.sortby_nulls));
 
-    if (node.sortby_nulls === 'SORTBY_NULLS_FIRST') {
-      output.push('NULLS FIRST');
-    } else if (node.sortby_nulls === 'SORTBY_NULLS_LAST') {
-      output.push('NULLS LAST');
-    }
-
-    return output.join(' ');
+    return output.filter(Boolean).join(' ');
   }
 
   GroupingSet(node: t.GroupingSet, context: DeparserContext): string {
@@ -744,29 +717,9 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
       joinStr = 'NATURAL ';
     }
 
-    switch (node.jointype) {
-    case 'JOIN_INNER':
-      if (node.isNatural) {
-        joinStr += 'JOIN';
-      }
-      else if (!node.quals && (!node.usingClause || node.usingClause.length === 0)) {
-        joinStr += 'CROSS JOIN';
-      } else {
-        joinStr += 'JOIN';
-      }
-      break;
-    case 'JOIN_LEFT':
-      joinStr += 'LEFT JOIN';
-      break;
-    case 'JOIN_FULL':
-      joinStr += 'FULL JOIN';
-      break;
-    case 'JOIN_RIGHT':
-      joinStr += 'RIGHT JOIN';
-      break;
-    default:
-      joinStr += 'JOIN';
-    }
+    const joinKeyword = keywordFor(node.jointype ?? 'JOIN_INNER', joinTypeKeywords, 'join type');
+    const isCross = node.jointype === 'JOIN_INNER' && !node.isNatural && !node.quals && (!node.usingClause || node.usingClause.length === 0);
+    joinStr += isCross ? 'CROSS JOIN' : joinKeyword;
 
     if (node.rarg) {
       let rargStr = this.visit(node.rarg, context);
@@ -973,7 +926,7 @@ export abstract class QueryVisitors extends JsonXmlVisitors {
     case 'CMD_UPDATE': {
       output.push('UPDATE SET');
       if (node.targetList && node.targetList.length > 0) {
-        output.push(this.formatUpdateAssignments(node.targetList, context));
+        output.push(this.updateAssignments(ListUtils.unwrapList(node.targetList), context).join(', '));
       }
       break;
     }

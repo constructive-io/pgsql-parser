@@ -129,7 +129,7 @@ $$ LANGUAGE plpgsql"
 `;
 
 exports[`pretty: pretty/quoting-7.sql 1`] = `
-"CREATE DOMAIN origin AS text 
+"CREATE DOMAIN origin AS text
   CHECK (value = pg_catalog.substring(value, '^(https?://[^/]*)'))"
 `;
 

@@ -27,3 +27,14 @@ const persistenceKeywords = { p: '', t: 'TEMPORARY', u: 'UNLOGGED' };
 export function persistenceKeyword(relation: t.RangeVar | undefined): string {
   return keywordFor(relation?.relpersistence || 'p', persistenceKeywords, 'relation persistence');
 }
+
+const sortDirectionKeywords = { SORTBY_DEFAULT: '', SORTBY_ASC: 'ASC', SORTBY_DESC: 'DESC' };
+const sortNullsKeywords = { SORTBY_NULLS_DEFAULT: '', SORTBY_NULLS_FIRST: 'NULLS FIRST', SORTBY_NULLS_LAST: 'NULLS LAST' };
+
+export function sortDirectionKeyword(direction: string | undefined): string {
+  return keywordFor(direction ?? 'SORTBY_DEFAULT', sortDirectionKeywords, 'sort direction');
+}
+
+export function sortNullsKeyword(nulls: string | undefined): string {
+  return keywordFor(nulls ?? 'SORTBY_NULLS_DEFAULT', sortNullsKeywords, 'nulls ordering');
+}

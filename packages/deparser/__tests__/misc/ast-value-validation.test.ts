@@ -196,3 +196,60 @@ describe('relation persistence', () => {
     expect(deparseSync(parseSync(sql)).replace(/\s+/g, ' ')).toBe(sql);
   });
 });
+
+describe('AST sort and join values', () => {
+  const sort = 'SELECT a FROM t ORDER BY a ASC NULLS FIRST';
+  const index = 'CREATE INDEX i ON t (a ASC NULLS FIRST)';
+  const join = 'SELECT * FROM a LEFT JOIN b ON true';
+
+  it.each([
+    ['SORTBY_DEFAULT', 'ORDER BY a NULLS FIRST'],
+    ['SORTBY_ASC', 'ORDER BY a ASC NULLS FIRST'],
+    ['SORTBY_DESC', 'ORDER BY a DESC NULLS FIRST'],
+  ])('maps sort direction %s', (value, expected) => {
+    expect(editedSql(sort, 'sortby_dir', 'SORTBY_ASC', value)).toContain(expected);
+  });
+
+  it.each([
+    ['SORTBY_NULLS_DEFAULT', 'ORDER BY a ASC'],
+    ['SORTBY_NULLS_FIRST', 'ORDER BY a ASC NULLS FIRST'],
+    ['SORTBY_NULLS_LAST', 'ORDER BY a ASC NULLS LAST'],
+  ])('maps nulls order %s', (value, expected) => {
+    expect(editedSql(sort, 'sortby_nulls', 'SORTBY_NULLS_FIRST', value)).toMatch(new RegExp(`${expected}$`));
+  });
+
+  it.each([
+    ['SORTBY_DEFAULT', '(a NULLS FIRST)'],
+    ['SORTBY_ASC', '(a ASC NULLS FIRST)'],
+    ['SORTBY_DESC', '(a DESC NULLS FIRST)'],
+  ])('maps index ordering %s', (value, expected) => {
+    expect(editedSql(index, 'ordering', 'SORTBY_ASC', value)).toContain(expected);
+  });
+
+  it.each([
+    ['JOIN_INNER', 'FROM a JOIN b ON true'],
+    ['JOIN_LEFT', 'FROM a LEFT JOIN b ON true'],
+    ['JOIN_FULL', 'FROM a FULL JOIN b ON true'],
+    ['JOIN_RIGHT', 'FROM a RIGHT JOIN b ON true'],
+  ])('maps join type %s', (value, expected) => {
+    expect(editedSql(join, 'jointype', 'JOIN_LEFT', value)).toContain(expected);
+  });
+
+  it.each([false, true])('rejects unknown values (pretty: %s)', pretty => {
+    for (const value of ['SORTBY_DOWN', 'DESC', 'SORTBY_USING', '']) {
+      expectRejected(sort, 'sortby_dir', 'SORTBY_ASC', value, pretty);
+    }
+    for (const value of ['SORTBY_NULLS_MIDDLE', 'NULLS LAST', '']) {
+      expectRejected(sort, 'sortby_nulls', 'SORTBY_NULLS_FIRST', value, pretty);
+    }
+    for (const value of ['SORTBY_DOWN', 'SORTBY_USING', '']) {
+      expectRejected(index, 'ordering', 'SORTBY_ASC', value, pretty);
+    }
+    for (const value of ['SORTBY_NULLS_MIDDLE', '']) {
+      expectRejected(index, 'nulls_ordering', 'SORTBY_NULLS_FIRST', value, pretty);
+    }
+    for (const value of ['JOIN_SEMI', 'JOIN_ANTI', 'JOIN_SIDEWAYS', 'LEFT', '']) {
+      expectRejected(join, 'jointype', 'JOIN_LEFT', value, pretty);
+    }
+  });
+});
