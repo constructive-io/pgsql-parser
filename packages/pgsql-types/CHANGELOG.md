@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.3.21](https://github.com/constructive-io/pgsql-parser/compare/pgsql-types%4018.3.20...pgsql-types%4018.3.21) (2026-12-29)
+
+**Note:** Version bump only for package pgsql-types
+
 ## [18.3.20](https://github.com/constructive-io/pgsql-parser/compare/pgsql-types%4018.3.19...pgsql-types%4018.3.20) (2026-12-29)
 
 **Note:** Version bump only for package pgsql-types

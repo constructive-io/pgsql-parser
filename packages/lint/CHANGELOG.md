@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.3.23](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Flint%4018.3.22...%40pgsql%2Flint%4018.3.23) (2026-12-29)
+
+**Note:** Version bump only for package @pgsql/lint
+
 ## [18.3.22](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Flint%4018.3.21...%40pgsql%2Flint%4018.3.22) (2026-12-29)
 
 **Note:** Version bump only for package @pgsql/lint

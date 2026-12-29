@@ -1,6 +1,6 @@
 {
   "name": "@pgsql/semantics",
-  "version": "18.2.20",
+  "version": "18.2.21",
   "author": "Constructive <developers@constructive.io>",
   "description": "AST-derived semantic facts for PostgreSQL statements: what each statement creates, references, and touches",
   "main": "index.js",

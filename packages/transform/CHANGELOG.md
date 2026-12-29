@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.18.21](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Ftransform%4018.18.20...%40pgsql%2Ftransform%4018.18.21) (2026-12-29)
+
+**Note:** Version bump only for package @pgsql/transform
+
 ## [18.18.20](https://github.com/constructive-io/pgsql-parser/compare/%40pgsql%2Ftransform%4018.18.19...%40pgsql%2Ftransform%4018.18.20) (2026-12-29)
 
 **Note:** Version bump only for package @pgsql/transform
