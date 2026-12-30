@@ -36,7 +36,7 @@
     "@pgsql/parser": "^1.6.4",
     "@pgsql/types": "^18.0.0",
     "libpg-query": "18.3.0",
-    "makage": "^0.5.1",
+    "makage": "^0.8.3",
     "pg-proto-parser": "workspace:*",
     "pgsql-deparser": "workspace:*"
   },

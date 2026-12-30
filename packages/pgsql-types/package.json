@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "libpg-query": "18.3.0",
-    "makage": "^0.5.1"
+    "makage": "^0.8.3"
   },
   "dependencies": {
     "@pgsql/enums": "^18.0.0",

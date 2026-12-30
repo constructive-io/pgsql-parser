@@ -31,7 +31,7 @@
     "test:watch": "jest --watch"
   },
   "devDependencies": {
-    "makage": "^0.5.1",
+    "makage": "^0.8.3",
     "pg-proto-parser": "workspace:*",
     "pgsql-deparser": "workspace:*"
   },
