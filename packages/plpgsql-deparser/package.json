@@ -42,7 +42,7 @@
     "database"
   ],
   "devDependencies": {
-    "makage": "^0.5.1"
+    "makage": "^0.8.3"
   },
   "dependencies": {
     "@pgsql/types": "^18.0.0",

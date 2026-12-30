@@ -48,6 +48,6 @@
     "plpgsql-deparser": "workspace:*"
   },
   "devDependencies": {
-    "makage": "^0.5.1"
+    "makage": "^0.8.3"
   }
 }

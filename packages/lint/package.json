@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@types/minimist": "^1.2.5",
-    "makage": "^0.5.1"
+    "makage": "^0.8.3"
   },
   "keywords": [
     "sql",
